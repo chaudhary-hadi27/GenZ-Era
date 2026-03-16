@@ -1,0 +1,199 @@
+import { db } from "@/lib/db";
+import { deals, coupons } from "@/lib/db/schema";
+import { desc } from "drizzle-orm";
+import { formatPrice } from "@/lib/utils";
+import { DealFormClient } from "@/components/admin/DealFormClient";
+import { CouponFormClient } from "@/components/admin/CouponFormClient";
+
+export default async function AdminDealsPage() {
+  const [allDeals, allCoupons] = await Promise.all([
+    db.select().from(deals).orderBy(desc(deals.createdAt)).limit(50),
+    db.select().from(coupons).orderBy(desc(coupons.createdAt)).limit(50),
+  ]);
+
+  const now = new Date();
+  const activeDeals = allDeals.filter(
+    (d) => d.isActive && d.startsAt <= now && (!d.endsAt || d.endsAt > now)
+  );
+
+  return (
+    <div className="p-8 space-y-8">
+      <div className="flex items-start justify-between">
+        <div>
+          <h1 className="font-display font-bold text-2xl text-brand">Deals & Coupon Engine</h1>
+          <p className="text-muted text-sm mt-1">Create automated sales, bundles, and promo codes</p>
+        </div>
+        <div className="flex gap-2">
+          <DealFormClient />
+          <CouponFormClient />
+        </div>
+      </div>
+
+      {/* Active deals summary */}
+      <div className="grid grid-cols-3 gap-4">
+        {[
+          { label: "Active Deals", value: activeDeals.length, icon: "🏷️", color: "text-success" },
+          { label: "Total Coupons", value: allCoupons.length, icon: "🎟️", color: "text-accent" },
+          {
+            label: "Revenue from Deals",
+            value: formatPrice(allDeals.reduce((s, d) => s + d.revenueGenerated, 0)),
+            icon: "💰",
+            color: "text-brand",
+          },
+        ].map((s) => (
+          <div key={s.label} className="card-sm">
+            <span className="text-2xl">{s.icon}</span>
+            <div className={`font-display font-bold text-2xl mt-1 ${s.color}`}>{s.value}</div>
+            <div className="text-xs text-muted">{s.label}</div>
+          </div>
+        ))}
+      </div>
+
+      {/* Deals table */}
+      <div className="card p-0 overflow-hidden">
+        <div className="px-5 py-4 border-b border-border flex items-center justify-between">
+          <h2 className="font-bold text-base text-brand">All Deals ({allDeals.length})</h2>
+          <div className="flex items-center gap-2 text-xs text-muted font-medium">
+            <span className="w-2 h-2 rounded-full bg-success inline-block" /> Active
+            <span className="w-2 h-2 rounded-full bg-muted inline-block ml-2" /> Inactive
+          </div>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Deal Name</th>
+                <th>Type</th>
+                <th>Value</th>
+                <th>Scope</th>
+                <th>Schedule</th>
+                <th>Revenue</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {allDeals.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="text-center py-10 text-muted">
+                    No deals yet. Create your first deal above.
+                  </td>
+                </tr>
+              ) : (
+                allDeals.map((d) => {
+                  const isActive =
+                    d.isActive && d.startsAt <= now && (!d.endsAt || d.endsAt > now);
+                  return (
+                    <tr key={d.id}>
+                      <td className="font-semibold">{d.name}</td>
+                      <td className="text-sm capitalize text-muted">{d.type}</td>
+                      <td className="font-bold text-accent">
+                        {d.type === "percentage" ? `${d.value}% OFF` : formatPrice(d.value)}
+                      </td>
+                      <td className="text-sm capitalize text-muted">{d.scope}</td>
+                      <td className="text-xs text-muted">
+                        <div>{d.startsAt.toLocaleDateString()}</div>
+                        {d.endsAt && <div>→ {d.endsAt.toLocaleDateString()}</div>}
+                        {!d.endsAt && <div className="text-success">No end date</div>}
+                      </td>
+                      <td className="font-bold text-success text-sm">
+                        {formatPrice(d.revenueGenerated)}
+                      </td>
+                      <td>
+                        <span className={isActive ? "pill-delivered" : "pill-pending"}>
+                          {isActive ? "Active" : "Inactive"}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Coupons table */}
+      <div className="card p-0 overflow-hidden">
+        <div className="px-5 py-4 border-b border-border">
+          <h2 className="font-bold text-base text-brand">Coupon Codes ({allCoupons.length})</h2>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Code</th>
+                <th>Type</th>
+                <th>Value</th>
+                <th>Used / Limit</th>
+                <th>Expires</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {allCoupons.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="text-center py-10 text-muted">
+                    No coupons yet.
+                  </td>
+                </tr>
+              ) : (
+                allCoupons.map((c) => {
+                  const expired = c.expiresAt && c.expiresAt < now;
+                  const limitReached = c.usageLimit && c.usedCount >= c.usageLimit;
+                  return (
+                    <tr key={c.id}>
+                      <td>
+                        <code className="bg-brand text-white text-xs font-bold px-2.5 py-1 rounded-lg tracking-wide">
+                          {c.code}
+                        </code>
+                      </td>
+                      <td className="text-sm capitalize text-muted">
+                        {c.type.replace("_", " ")}
+                      </td>
+                      <td className="font-bold text-accent text-sm">
+                        {c.type === "percentage" || c.type === "first_order"
+                          ? `${c.value}% OFF`
+                          : c.type === "free_shipping"
+                          ? "Free Shipping"
+                          : formatPrice(c.value)}
+                      </td>
+                      <td className="text-sm">
+                        {c.usedCount} / {c.usageLimit ?? "∞"}
+                      </td>
+                      <td className="text-xs text-muted">
+                        {c.expiresAt
+                          ? c.expiresAt.toLocaleDateString()
+                          : "Never"}
+                      </td>
+                      <td>
+                        <span
+                          className={
+                            !c.isActive || expired || limitReached
+                              ? "pill-cancelled"
+                              : c.type === "pro_only"
+                              ? "pill-processing"
+                              : "pill-delivered"
+                          }
+                        >
+                          {!c.isActive
+                            ? "Disabled"
+                            : expired
+                            ? "Expired"
+                            : limitReached
+                            ? "Limit Reached"
+                            : c.type === "pro_only"
+                            ? "Pro Only"
+                            : "Active"}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}

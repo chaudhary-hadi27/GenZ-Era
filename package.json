@@ -1,0 +1,51 @@
+{
+  "name": "shopos",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --turbopack",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "db:push": "drizzle-kit push",
+    "db:studio": "drizzle-kit studio",
+    "db:generate": "drizzle-kit generate",
+    "db:seed": "npx tsx scripts/seed.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@auth/drizzle-adapter": "latest",
+    "@hookform/resolvers": "latest",
+    "@neondatabase/serverless": "latest",
+    "@tailwindcss/postcss": "^4.2.1",
+    "@types/bcryptjs": "latest",
+    "@types/node": "latest",
+    "@types/react": "latest",
+    "@types/react-dom": "latest",
+    "autoprefixer": "latest",
+    "bcryptjs": "latest",
+    "cloudinary": "latest",
+    "clsx": "latest",
+    "drizzle-kit": "latest",
+    "drizzle-orm": "latest",
+    "drizzle-zod": "latest",
+    "next": "latest",
+    "next-auth": "^4.24.7",
+    "postcss": "latest",
+    "react": "latest",
+    "react-dom": "latest",
+    "react-hook-form": "latest",
+    "tailwindcss": "latest",
+    "tsx": "latest",
+    "typescript": "latest",
+    "ws": "^8.19.0",
+    "zod": "latest",
+    "zustand": "latest"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.18.1",
+    "dotenv": "^17.3.1",
+    "eslint": "latest",
+    "eslint-config-next": "latest"
+  }
+}

@@ -1,0 +1,227 @@
+"use client";
+
+import { useState } from "react";
+import Image from "next/image";
+import { StarRating } from "@/components/ui/StarRating";
+import { Button } from "@/components/ui/Button";
+import { formatDate } from "@/lib/utils";
+
+interface ReviewRow {
+  review: {
+    id: string;
+    rating: number;
+    title: string | null;
+    comment: string | null;
+    createdAt: Date;
+    isFeatured: boolean;
+  };
+  userName: string | null;
+  userImage: string | null;
+}
+
+interface Props {
+  productId: string;
+  initialReviews: ReviewRow[];
+  averageRating: number;
+  reviewCount: number;
+}
+
+export function ReviewSection({
+  productId,
+  initialReviews,
+  averageRating,
+  reviewCount,
+}: Props) {
+  const [reviews, setReviews] = useState(initialReviews);
+  const [showForm, setShowForm] = useState(false);
+  const [rating, setRating] = useState(5);
+  const [comment, setComment] = useState("");
+  const [name, setName] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const [filter, setFilter] = useState<number | null>(null);
+
+  const displayed = filter
+    ? reviews.filter((r) => r.review.rating === filter)
+    : reviews;
+
+  // Rating distribution
+  const dist = [5, 4, 3, 2, 1].map((star) => ({
+    star,
+    count: reviews.filter((r) => r.review.rating === star).length,
+  }));
+
+  async function submit() {
+    if (!comment.trim()) return;
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/reviews", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ productId, rating, comment, guestName: name }),
+      });
+      if (res.ok) {
+        setSubmitted(true);
+        setShowForm(false);
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div className="mt-12 border-t border-border pt-10">
+      <div className="flex flex-wrap items-start justify-between gap-6 mb-8">
+        <div>
+          <h2 className="font-display font-bold text-xl text-brand mb-4">
+            Customer Reviews
+          </h2>
+          <div className="flex items-center gap-4">
+            <div>
+              <div className="font-display font-extrabold text-5xl text-brand">
+                {averageRating.toFixed(1)}
+              </div>
+              <StarRating rating={averageRating} count={reviewCount} size="md" />
+              <p className="text-xs text-muted mt-1">{reviewCount} verified reviews</p>
+            </div>
+            {/* Distribution bars */}
+            <div className="space-y-1.5 min-w-[160px]">
+              {dist.map(({ star, count }) => {
+                const pct = reviewCount > 0 ? (count / reviewCount) * 100 : 0;
+                return (
+                  <button
+                    key={star}
+                    onClick={() => setFilter(filter === star ? null : star)}
+                    className="flex items-center gap-2 w-full hover:opacity-80"
+                  >
+                    <span className="text-xs text-muted w-3">{star}</span>
+                    <span className="text-yellow-400 text-xs">★</span>
+                    <div className="flex-1 progress-bar h-2">
+                      <div
+                        className="progress-fill h-full"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                    <span className="text-xs text-muted w-5">{count}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        <Button
+          onClick={() => setShowForm((s) => !s)}
+          variant={showForm ? "secondary" : "primary"}
+          size="md"
+        >
+          {showForm ? "Cancel" : "✍️ Write a Review"}
+        </Button>
+      </div>
+
+      {/* Submit form */}
+      {showForm && !submitted && (
+        <div className="card mb-6 animate-slide-up">
+          <h3 className="font-bold text-base text-brand mb-4">Your Review</h3>
+
+          {/* Star picker */}
+          <div className="flex gap-1 mb-4">
+            {[1, 2, 3, 4, 5].map((s) => (
+              <button
+                key={s}
+                onClick={() => setRating(s)}
+                className={`text-3xl transition-transform hover:scale-110 ${
+                  s <= rating ? "text-yellow-400" : "text-gray-200"
+                }`}
+              >
+                ★
+              </button>
+            ))}
+          </div>
+
+          <input
+            type="text"
+            placeholder="Your name (optional for guests)"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className="input mb-3"
+          />
+          <textarea
+            placeholder="Share your honest experience with this product…"
+            value={comment}
+            onChange={(e) => setComment(e.target.value)}
+            className="textarea mb-3"
+            rows={4}
+          />
+          <Button
+            onClick={submit}
+            loading={submitting}
+            disabled={!comment.trim()}
+            variant="primary"
+          >
+            Submit Review
+          </Button>
+        </div>
+      )}
+
+      {submitted && (
+        <div className="bg-success/8 border border-success/20 rounded-xl p-4 mb-6 text-sm font-semibold text-success animate-scale-in">
+          ✅ Thank you! Your review has been submitted successfully.
+        </div>
+      )}
+
+      {/* Review list */}
+      {displayed.length === 0 ? (
+        <p className="text-muted text-sm">
+          {filter ? `No ${filter}-star reviews yet.` : "No reviews yet. Be the first!"}
+        </p>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {displayed.map((row) => (
+            <div key={row.review.id} className="card-sm space-y-2">
+              <div className="flex items-start justify-between">
+                <div className="flex items-center gap-2.5">
+                  {row.userImage ? (
+                    <Image
+                      src={row.userImage}
+                      alt={row.userName ?? "Reviewer"}
+                      width={32}
+                      height={32}
+                      className="rounded-full border border-border"
+                    />
+                  ) : (
+                    <div className="w-8 h-8 rounded-full bg-accent/10 text-accent flex items-center justify-center font-bold text-sm">
+                      {(row.userName ?? "G").charAt(0)}
+                    </div>
+                  )}
+                  <div>
+                    <div className="text-sm font-semibold">
+                      {row.userName ?? "Anonymous"}
+                    </div>
+                    <div className="text-[10px] text-success font-semibold">
+                      ✓ Verified
+                    </div>
+                  </div>
+                </div>
+                <div className="text-right">
+                  <StarRating rating={row.review.rating} showCount={false} />
+                  <div className="text-[10px] text-muted mt-0.5">
+                    {formatDate(row.review.createdAt)}
+                  </div>
+                </div>
+              </div>
+              {row.review.title && (
+                <p className="text-sm font-bold text-text">{row.review.title}</p>
+              )}
+              {row.review.comment && (
+                <p className="text-sm text-muted leading-relaxed">
+                  {row.review.comment}
+                </p>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,300 @@
+"use client";
+
+import { useState, useEffect, useRef } from "react";
+import Link from "next/link";
+import Image from "next/image";
+import { useSession, signOut } from "next-auth/react";
+import { useCartStore } from "@/store/cartStore";
+import { useUIStore } from "@/store/uiStore";
+import { cn } from "@/lib/utils";
+
+interface HeaderProps {
+  brandName: string;
+  logoUrl?: string | null;
+  accentColor?: string;
+}
+
+function AccountDropdown({ session }: { session: ReturnType<typeof useSession>["data"] }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handler(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, []);
+
+  // @ts-expect-error – custom role field
+  const isAdmin = session?.user?.role === "admin";
+  // @ts-expect-error
+  const isPro = session?.user?.isPro as boolean;
+  // @ts-expect-error
+  const coins = (session?.user?.coins as number) ?? 0;
+
+  return (
+    <div ref={ref} className="relative hidden md:block">
+      <button
+        onClick={() => setOpen((o) => !o)}
+        className="flex items-center gap-2 rounded-xl px-2 py-1 hover:bg-surface transition-colors"
+      >
+        {session?.user?.image ? (
+          <Image src={session.user.image} alt="Account" width={32} height={32} className="rounded-full border-2 border-border" />
+        ) : (
+          <div className="w-8 h-8 rounded-full bg-accent/10 text-accent flex items-center justify-center font-bold text-sm">
+            {session?.user?.name?.charAt(0) ?? "U"}
+          </div>
+        )}
+        <span className="text-sm font-semibold text-text hidden lg:block max-w-[100px] truncate">
+          {session?.user?.name?.split(" ")[0]}
+        </span>
+        <span className="text-muted text-xs">{open ? "▲" : "▼"}</span>
+      </button>
+
+      {open && (
+        <div className="absolute right-0 top-full mt-2 w-56 bg-white rounded-2xl border border-border shadow-lg animate-scale-in z-50 overflow-hidden">
+          <div className="px-4 py-3 border-b border-border bg-surface">
+            <p className="text-sm font-bold text-brand truncate">{session?.user?.name}</p>
+            <p className="text-xs text-muted truncate">{session?.user?.email}</p>
+            <div className="flex items-center gap-2 mt-1.5">
+              {isPro && (
+                <span className="text-[10px] font-bold bg-gold text-white px-2 py-0.5 rounded-full">
+                  ⭐ PRO
+                </span>
+              )}
+              <span className="text-[10px] font-semibold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full">
+                🪙 {coins} coins
+              </span>
+            </div>
+          </div>
+
+          <div className="py-1.5">
+            <Link href="/account" onClick={() => setOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-text hover:bg-surface transition-colors">
+              <span>👤</span> My Account
+            </Link>
+            <Link href="/account" onClick={() => setOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-text hover:bg-surface transition-colors">
+              <span>📦</span> My Orders
+            </Link>
+            <Link href="/account" onClick={() => setOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-text hover:bg-surface transition-colors">
+              <span>❤️</span> Wishlist
+            </Link>
+
+            {isAdmin && (
+              <>
+                <div className="border-t border-border mx-3 my-1" />
+                <Link href="/admin/analytics" onClick={() => setOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-accent font-semibold hover:bg-accent/5 transition-colors">
+                  <span>⚙️</span> Admin Panel
+                </Link>
+              </>
+            )}
+
+            <div className="border-t border-border mx-3 my-1" />
+            <button
+              onClick={() => { setOpen(false); signOut({ callbackUrl: "/" }); }}
+              className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-red-500 hover:bg-red-50 transition-colors"
+            >
+              <span>🚪</span> Sign Out
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function Header({ brandName, logoUrl, accentColor = "#e94560" }: HeaderProps) {
+  const [scrolled, setScrolled] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchVal, setSearchVal] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  const { data: session } = useSession();
+  const totalItems = useCartStore((s) => s.getTotalItems());
+  const { toggleCart, toggleMobileMenu, isMobileMenuOpen } = useUIStore();
+
+  useEffect(() => {
+    const handler = () => setScrolled(window.scrollY > 10);
+    window.addEventListener("scroll", handler, { passive: true });
+    return () => window.removeEventListener("scroll", handler);
+  }, []);
+
+  useEffect(() => {
+    if (searchOpen) searchRef.current?.focus();
+  }, [searchOpen]);
+
+  const navLinks = [
+    { href: "/", label: "Home" },
+    { href: "/products", label: "Products" },
+    { href: "/products?deals=true", label: "Deals 🔥" },
+    { href: "/contact", label: "Contact" },
+  ];
+
+  return (
+    <>
+      <header
+        className={cn(
+          "fixed top-0 left-0 right-0 z-40 transition-all duration-300",
+          scrolled ? "header-blur shadow-sm" : "bg-white border-b border-border"
+        )}
+        style={{ height: "var(--header-h)" }}
+      >
+        <div className="container-pad h-full flex items-center gap-4">
+          <Link href="/" className="flex items-center gap-2.5 shrink-0">
+            {logoUrl ? (
+              <Image src={logoUrl} alt={brandName} width={36} height={36} className="rounded-xl object-contain" />
+            ) : (
+              <div className="w-9 h-9 rounded-xl flex items-center justify-center text-white font-bold text-base"
+                style={{ background: `linear-gradient(135deg, ${accentColor}, #ff6b35)` }}>
+                {brandName.charAt(0)}
+              </div>
+            )}
+            <span className="font-display font-bold text-lg text-brand hidden sm:block">{brandName}</span>
+          </Link>
+
+          <nav className="hidden lg:flex items-center gap-1 ml-4">
+            {navLinks.map((l) => (
+              <Link key={l.href} href={l.href} className="px-3 py-2 text-sm font-medium text-muted rounded-lg hover:text-accent hover:bg-accent/5 transition-all duration-150">
+                {l.label}
+              </Link>
+            ))}
+          </nav>
+
+          <div className="flex-1" />
+
+          <div className="hidden md:flex items-center">
+            {searchOpen ? (
+              <div className="flex items-center gap-2 border border-accent rounded-xl px-3 py-2 bg-white animate-scale-in">
+                <span className="text-muted text-sm">🔍</span>
+                <input
+                  ref={searchRef}
+                  type="text"
+                  value={searchVal}
+                  onChange={(e) => setSearchVal(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && searchVal.trim()) window.location.href = `/products?search=${encodeURIComponent(searchVal)}`;
+                    if (e.key === "Escape") { setSearchOpen(false); setSearchVal(""); }
+                  }}
+                  placeholder="Search products…"
+                  className="w-48 text-sm outline-none bg-transparent"
+                />
+                <button onClick={() => { setSearchOpen(false); setSearchVal(""); }} className="text-muted hover:text-text text-xs">✕</button>
+              </div>
+            ) : (
+              <button onClick={() => setSearchOpen(true)} className="btn-icon w-9 h-9 rounded-xl" aria-label="Search">🔍</button>
+            )}
+          </div>
+
+          <Link href="/account" className="btn-icon w-9 h-9 rounded-xl hidden md:flex items-center justify-center" aria-label="Wishlist">❤️</Link>
+
+          <button onClick={toggleCart} className="relative btn-icon w-9 h-9 rounded-xl flex items-center justify-center" aria-label="Cart">
+            🛒
+            {totalItems > 0 && (
+              <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] rounded-full text-white text-[10px] font-bold flex items-center justify-center px-1"
+                style={{ background: accentColor }}>
+                {totalItems > 99 ? "99+" : totalItems}
+              </span>
+            )}
+          </button>
+
+          {session ? (
+            <AccountDropdown session={session} />
+          ) : (
+            <Link href="/auth/login" className="hidden md:inline-flex btn-secondary text-sm px-4 py-2 rounded-xl">
+              Sign In
+            </Link>
+          )}
+
+          <button onClick={toggleMobileMenu} className="lg:hidden btn-icon w-9 h-9 rounded-xl flex items-center justify-center ml-1" aria-label="Menu">
+            {isMobileMenuOpen ? "✕" : "☰"}
+          </button>
+        </div>
+      </header>
+
+      <div style={{ height: "var(--header-h)" }} />
+
+      {isMobileMenuOpen && (
+        <>
+          <div className="fixed inset-0 z-30 overlay animate-fade-in lg:hidden" onClick={toggleMobileMenu} />
+          <nav className="fixed top-[var(--header-h)] left-0 right-0 z-30 bg-white border-b border-border animate-slide-up lg:hidden shadow-lg">
+            <div className="flex flex-col p-4 gap-1">
+              {navLinks.map((l) => (
+                <Link key={l.href} href={l.href} onClick={toggleMobileMenu} className="px-4 py-3 text-sm font-semibold text-text rounded-xl hover:bg-surface hover:text-accent transition-colors">
+                  {l.label}
+                </Link>
+              ))}
+              {session ? (
+                <>
+                  <div className="border-t border-border my-1" />
+                  <Link href="/account" onClick={toggleMobileMenu} className="px-4 py-3 text-sm font-semibold text-text rounded-xl hover:bg-surface transition-colors">
+                    👤 My Account
+                  </Link>
+                  {/* @ts-expect-error */}
+                  {session.user?.role === "admin" && (
+                    <Link href="/admin/analytics" onClick={toggleMobileMenu} className="px-4 py-3 text-sm font-semibold text-accent rounded-xl hover:bg-accent/5 transition-colors">
+                      ⚙️ Admin Panel
+                    </Link>
+                  )}
+                  <button
+                    onClick={() => { toggleMobileMenu(); signOut({ callbackUrl: "/" }); }}
+                    className="text-left px-4 py-3 text-sm font-semibold text-red-500 rounded-xl hover:bg-red-50 transition-colors"
+                  >
+                    🚪 Sign Out
+                  </button>
+                </>
+              ) : (
+                <Link href="/auth/login" onClick={toggleMobileMenu} className="mt-2 btn-primary text-center py-3 rounded-xl text-sm">
+                  Sign In / Register
+                </Link>
+              )}
+            </div>
+          </nav>
+        </>
+      )}
+
+      <MobileBottomNav totalItems={totalItems} session={session} />
+    </>
+  );
+}
+
+function MobileBottomNav({ totalItems, session }: { totalItems: number; session: ReturnType<typeof useSession>["data"] }) {
+  const toggleCart = useUIStore((s) => s.toggleCart);
+  return (
+    <nav className="fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-border lg:hidden bottom-nav-safe">
+      <div className="grid grid-cols-5 h-14">
+        <Link href="/" className="flex flex-col items-center justify-center gap-0.5 text-muted hover:text-accent transition-colors">
+          <span className="text-lg leading-none">🏠</span>
+          <span className="text-[10px] font-medium">Home</span>
+        </Link>
+        <Link href="/products" className="flex flex-col items-center justify-center gap-0.5 text-muted hover:text-accent transition-colors">
+          <span className="text-lg leading-none">🛍️</span>
+          <span className="text-[10px] font-medium">Shop</span>
+        </Link>
+        <Link href="/products?deals=true" className="flex flex-col items-center justify-center gap-0.5 text-muted hover:text-accent transition-colors">
+          <span className="text-lg leading-none">🔥</span>
+          <span className="text-[10px] font-medium">Deals</span>
+        </Link>
+        <button onClick={toggleCart} className="flex flex-col items-center justify-center gap-0.5 text-muted hover:text-accent transition-colors relative">
+          <span className="text-lg leading-none">🛒</span>
+          {totalItems > 0 && (
+            <span className="absolute top-1 right-4 w-4 h-4 bg-accent text-white text-[9px] font-bold rounded-full flex items-center justify-center">
+              {totalItems}
+            </span>
+          )}
+          <span className="text-[10px] font-medium">Cart</span>
+        </button>
+        {session ? (
+          <Link href="/account" className="flex flex-col items-center justify-center gap-0.5 text-muted hover:text-accent transition-colors">
+            <span className="text-lg leading-none">👤</span>
+            <span className="text-[10px] font-medium">Account</span>
+          </Link>
+        ) : (
+          <Link href="/auth/login" className="flex flex-col items-center justify-center gap-0.5 text-muted hover:text-accent transition-colors">
+            <span className="text-lg leading-none">👤</span>
+            <span className="text-[10px] font-medium">Login</span>
+          </Link>
+        )}
+      </div>
+    </nav>
+  );
+}

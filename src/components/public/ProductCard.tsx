@@ -1,0 +1,118 @@
+import Link from "next/link";
+import Image from "next/image";
+import { formatPrice, discountPercent, getCoverImage } from "@/lib/utils";
+import { StarRating } from "@/components/ui/StarRating";
+import { AddToCartButton } from "./AddToCartButton";
+import type { Product } from "@/lib/db/schema";
+
+interface ProductCardProps {
+  product: Product;
+  dealPrice?: number; // paisa — if a deal applies
+  priority?: boolean; // for LCP images
+}
+
+export function ProductCard({ product, dealPrice, priority = false }: ProductCardProps) {
+  const coverUrl = getCoverImage(product.images as Array<{ url: string; isCover: boolean }>);
+  const displayPrice = dealPrice ?? product.priceInPaisa;
+  const comparePrice = dealPrice
+    ? product.priceInPaisa
+    : product.compareAtPriceInPaisa ?? null;
+  const savings = comparePrice
+    ? discountPercent(comparePrice, displayPrice)
+    : 0;
+
+  const isLowStock = product.stock > 0 && product.stock <= product.lowStockThreshold;
+  const isOutOfStock = product.stock <= 0;
+
+  return (
+    <article className="product-card bg-white rounded-2xl border border-border overflow-hidden group">
+      {/* Image */}
+      <Link href={`/products/${product.slug}`} className="block relative">
+        <div className="relative aspect-square bg-surface overflow-hidden">
+          <Image
+            src={coverUrl}
+            alt={product.name}
+            fill
+            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+            className="object-cover group-hover:scale-105 transition-transform duration-400"
+            priority={priority}
+          />
+
+          {/* Badges top-left */}
+          <div className="absolute top-2.5 left-2.5 flex flex-col gap-1">
+            {savings >= 10 && (
+              <span className="badge-sale">-{savings}%</span>
+            )}
+            {isLowStock && !isOutOfStock && (
+              <span className="badge-low text-[10px]">Only {product.stock} left</span>
+            )}
+            {dealPrice && !savings && (
+              <span className="badge-hot">DEAL</span>
+            )}
+          </div>
+
+          {/* Out of stock overlay */}
+          {isOutOfStock && (
+            <div className="absolute inset-0 bg-white/70 flex items-center justify-center">
+              <span className="text-sm font-bold text-muted">Out of Stock</span>
+            </div>
+          )}
+        </div>
+      </Link>
+
+      {/* Info */}
+      <div className="p-3.5">
+        <p className="text-[11px] text-muted uppercase tracking-wide font-medium mb-1 truncate">
+          {/* category name injected from parent if available */}
+        </p>
+
+        <Link href={`/products/${product.slug}`}>
+          <h3 className="text-sm font-semibold text-text leading-snug mb-2 line-clamp-2 hover:text-accent transition-colors">
+            {product.name}
+          </h3>
+        </Link>
+
+        {/* Price row */}
+        <div className="flex items-center gap-2 flex-wrap mb-2">
+          <span className="price-current">{formatPrice(displayPrice)}</span>
+          {comparePrice && comparePrice > displayPrice && (
+            <span className="price-compare">{formatPrice(comparePrice)}</span>
+          )}
+          {savings >= 5 && (
+            <span className="price-save">Save {formatPrice(comparePrice! - displayPrice)}</span>
+          )}
+        </div>
+
+        {/* Rating */}
+        {product.reviewCount > 0 && (
+          <div className="mb-2.5">
+            <StarRating
+              rating={Number(product.averageRating)}
+              count={product.reviewCount}
+              size="sm"
+            />
+          </div>
+        )}
+
+        {/* Social proof — psychological trigger */}
+        {product.totalSales > 20 && (
+          <p className="text-[11px] text-accent font-semibold mb-2.5">
+            🔥 {product.totalSales}+ sold
+          </p>
+        )}
+
+        {/* CTA */}
+        <AddToCartButton
+          product={{
+            id: product.id,
+            name: product.name,
+            slug: product.slug,
+            priceInPaisa: displayPrice,
+            imageUrl: coverUrl,
+          }}
+          disabled={isOutOfStock}
+        />
+      </div>
+    </article>
+  );
+}
