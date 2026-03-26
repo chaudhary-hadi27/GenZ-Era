@@ -5,15 +5,17 @@ import type { AIMessage } from "@/lib/ai";
 
 interface Props {
   productSlug: string;
+  brandName?: string;
+  logoUrl?: string | null;
 }
 
-export function AIAdvisor({ productSlug }: Props) {
+export function AIAdvisor({ productSlug, brandName = "Expert", logoUrl }: Props) {
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<AIMessage[]>([
     {
       role: "model",
       content:
-        "Hi! 👋 I know everything about this product. Ask me anything — sizing, quality, comparisons, or whether it's right for your needs.",
+        `Hi! 👋 I'm your ${brandName} product expert. Ask me anything — sizing, quality, comparisons, or whether it's right for your needs.`,
     },
   ]);
   const [input, setInput] = useState("");
@@ -112,11 +114,15 @@ export function AIAdvisor({ productSlug }: Props) {
         onClick={() => setOpen((o) => !o)}
         className="w-full flex items-center gap-3 px-4 py-3.5 bg-brand hover:bg-brand/90 transition-colors text-left"
       >
-        <div className="w-9 h-9 bg-accent rounded-full flex items-center justify-center text-lg shrink-0">
-          🤖
+        <div className="w-9 h-9 bg-accent rounded-full flex items-center justify-center text-lg shrink-0 overflow-hidden">
+          {logoUrl ? (
+            <img src={logoUrl} alt={brandName} className="w-full h-full object-cover" />
+          ) : (
+            <span className="text-white font-bold text-sm">{brandName.charAt(0)}</span>
+          )}
         </div>
         <div className="flex-1">
-          <div className="text-sm font-bold text-white">Ask AI Advisor</div>
+          <div className="text-sm font-bold text-white">Ask {brandName} Expert</div>
           <div className="text-xs text-white/50">
             Is this the right product for you?
           </div>

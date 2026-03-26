@@ -5,7 +5,7 @@ import Link from "next/link";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
+import { Input, PasswordInput } from "@/components/ui/Input";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -77,8 +77,8 @@ export default function RegisterPage() {
           <form onSubmit={handleRegister} className="space-y-3">
             <Input label="Full Name" value={form.name} onChange={(e) => set("name", e.target.value)} placeholder="Ahmed Khan" required />
             <Input label="Email" type="email" value={form.email} onChange={(e) => set("email", e.target.value)} placeholder="you@example.com" required />
-            <Input label="Password" type="password" value={form.password} onChange={(e) => set("password", e.target.value)} placeholder="Min 8 characters" required />
-            <Input label="Confirm Password" type="password" value={form.confirm} onChange={(e) => set("confirm", e.target.value)} placeholder="Repeat password" required />
+            <PasswordInput label="Password" value={form.password} onChange={(e) => set("password", e.target.value)} placeholder="Min 8 characters" required />
+            <PasswordInput label="Confirm Password" value={form.confirm} onChange={(e) => set("confirm", e.target.value)} placeholder="Repeat password" required />
 
             {error && <p className="text-xs text-red-500 bg-red-50 px-3 py-2 rounded-lg font-medium">{error}</p>}
 

@@ -73,10 +73,10 @@ function AccountDropdown({ session }: { session: ReturnType<typeof useSession>["
             <Link href="/account" onClick={() => setOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-text hover:bg-surface transition-colors">
               <span>👤</span> My Account
             </Link>
-            <Link href="/account" onClick={() => setOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-text hover:bg-surface transition-colors">
+            <Link href="/orders" onClick={() => setOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-text hover:bg-surface transition-colors">
               <span>📦</span> My Orders
             </Link>
-            <Link href="/account" onClick={() => setOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-text hover:bg-surface transition-colors">
+            <Link href="/wishlist" onClick={() => setOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-text hover:bg-surface transition-colors">
               <span>❤️</span> Wishlist
             </Link>
 
@@ -112,8 +112,11 @@ export function Header({ brandName, logoUrl, accentColor = "#e94560" }: HeaderPr
   const { data: session } = useSession();
   const totalItems = useCartStore((s) => s.getTotalItems());
   const { toggleCart, toggleMobileMenu, isMobileMenuOpen } = useUIStore();
+  
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
+    setMounted(true);
     const handler = () => setScrolled(window.scrollY > 10);
     window.addEventListener("scroll", handler, { passive: true });
     return () => window.removeEventListener("scroll", handler);
@@ -135,7 +138,7 @@ export function Header({ brandName, logoUrl, accentColor = "#e94560" }: HeaderPr
       <header
         className={cn(
           "fixed top-0 left-0 right-0 z-40 transition-all duration-300",
-          scrolled ? "header-blur shadow-sm" : "bg-white border-b border-border"
+          scrolled ? "header-blur shadow-sm" : "bg-surface border-b border-border"
         )}
         style={{ height: "var(--header-h)" }}
       >
@@ -164,7 +167,7 @@ export function Header({ brandName, logoUrl, accentColor = "#e94560" }: HeaderPr
 
           <div className="hidden md:flex items-center">
             {searchOpen ? (
-              <div className="flex items-center gap-2 border border-accent rounded-xl px-3 py-2 bg-white animate-scale-in">
+              <div className="flex items-center gap-2 border border-accent rounded-xl px-3 py-2 bg-surface animate-scale-in">
                 <span className="text-muted text-sm">🔍</span>
                 <input
                   ref={searchRef}
@@ -185,11 +188,11 @@ export function Header({ brandName, logoUrl, accentColor = "#e94560" }: HeaderPr
             )}
           </div>
 
-          <Link href="/account" className="btn-icon w-9 h-9 rounded-xl hidden md:flex items-center justify-center" aria-label="Wishlist">❤️</Link>
+          <Link href="/wishlist" className="btn-icon w-9 h-9 rounded-xl hidden md:flex items-center justify-center" aria-label="Wishlist">❤️</Link>
 
           <button onClick={toggleCart} className="relative btn-icon w-9 h-9 rounded-xl flex items-center justify-center" aria-label="Cart">
             🛒
-            {totalItems > 0 && (
+            {mounted && totalItems > 0 && (
               <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] rounded-full text-white text-[10px] font-bold flex items-center justify-center px-1"
                 style={{ background: accentColor }}>
                 {totalItems > 99 ? "99+" : totalItems}
@@ -216,7 +219,7 @@ export function Header({ brandName, logoUrl, accentColor = "#e94560" }: HeaderPr
       {isMobileMenuOpen && (
         <>
           <div className="fixed inset-0 z-30 overlay animate-fade-in lg:hidden" onClick={toggleMobileMenu} />
-          <nav className="fixed top-[var(--header-h)] left-0 right-0 z-30 bg-white border-b border-border animate-slide-up lg:hidden shadow-lg">
+          <nav className="fixed top-[var(--header-h)] left-0 right-0 z-30 bg-surface border-b border-border animate-slide-up lg:hidden shadow-lg">
             <div className="flex flex-col p-4 gap-1">
               {navLinks.map((l) => (
                 <Link key={l.href} href={l.href} onClick={toggleMobileMenu} className="px-4 py-3 text-sm font-semibold text-text rounded-xl hover:bg-surface hover:text-accent transition-colors">
@@ -259,8 +262,11 @@ export function Header({ brandName, logoUrl, accentColor = "#e94560" }: HeaderPr
 
 function MobileBottomNav({ totalItems, session }: { totalItems: number; session: ReturnType<typeof useSession>["data"] }) {
   const toggleCart = useUIStore((s) => s.toggleCart);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-border lg:hidden bottom-nav-safe">
+    <nav className="fixed bottom-0 left-0 right-0 z-40 bg-surface border-t border-border lg:hidden bottom-nav-safe">
       <div className="grid grid-cols-5 h-14">
         <Link href="/" className="flex flex-col items-center justify-center gap-0.5 text-muted hover:text-accent transition-colors">
           <span className="text-lg leading-none">🏠</span>
@@ -276,7 +282,7 @@ function MobileBottomNav({ totalItems, session }: { totalItems: number; session:
         </Link>
         <button onClick={toggleCart} className="flex flex-col items-center justify-center gap-0.5 text-muted hover:text-accent transition-colors relative">
           <span className="text-lg leading-none">🛒</span>
-          {totalItems > 0 && (
+          {mounted && totalItems > 0 && (
             <span className="absolute top-1 right-4 w-4 h-4 bg-accent text-white text-[9px] font-bold rounded-full flex items-center justify-center">
               {totalItems}
             </span>

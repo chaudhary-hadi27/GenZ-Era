@@ -2,7 +2,7 @@ import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
 import { getBrandSettings } from "@/lib/db/queries";
-import { AdminSidebar } from "@/components/admin/AdminSidebar";
+import { AdminLayoutClient } from "./AdminLayoutClient";
 
 export default async function AdminLayout({
   children,
@@ -20,11 +20,12 @@ export default async function AdminLayout({
   const settings = await getBrandSettings();
 
   return (
-    <div className="flex min-h-screen bg-surface">
-      <AdminSidebar brandName={settings.name} logoUrl={settings.logoUrl} />
-      <main className="flex-1 overflow-auto">
-        {children}
-      </main>
-    </div>
+    <AdminLayoutClient 
+      brandName={settings.name} 
+      logoUrl={settings.logoUrl}
+      userName={session.user?.name}
+    >
+      {children}
+    </AdminLayoutClient>
   );
 }

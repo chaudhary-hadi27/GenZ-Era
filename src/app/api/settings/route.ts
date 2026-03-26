@@ -2,12 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { getBrandSettings, updateBrandSettings } from "@/lib/db/queries";
+import { revalidatePath } from "next/cache";
+
+export const dynamic = "force-dynamic";
 
 // GET /api/settings — public (needed for header/footer SSR)
 export async function GET() {
   try {
     const settings = await getBrandSettings();
-    // Strip private fields if needed (currently all fields are safe to expose)
     return NextResponse.json({ settings });
   } catch (e) {
     console.error(e);
@@ -26,15 +28,16 @@ export async function PATCH(req: NextRequest) {
   try {
     const body = await req.json();
 
-    // Only allow whitelisted fields to be updated
     const allowed = [
       "name", "logoUrl", "logoPublicId",
-      "primaryColor", "accentColor",
+      "primaryColor", "accentColor", "fontFamily",
       "socialLinks", "customLinks",
       "heroType", "heroMediaUrl", "heroMediaPublicId",
       "heroTitle", "heroSubtitle", "heroCtaText",
       "freeShippingThreshold",
       "pwaEnabled", "pwaInstallDelaySec",
+      "whatsappNumber", "trustAvatars", "heroTestimonial", "marketingModules", "paymentCredentials",
+      "theme", "reviewModerationEnabled"
     ];
 
     const filtered = Object.fromEntries(
@@ -42,6 +45,7 @@ export async function PATCH(req: NextRequest) {
     );
 
     const result = await updateBrandSettings(filtered);
+    revalidatePath("/", "layout");
     return NextResponse.json({ settings: result[0] });
   } catch (e) {
     console.error(e);

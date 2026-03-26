@@ -4,6 +4,9 @@ import { authOptions } from "@/lib/auth";
 import { getActiveCategories, upsertCategory } from "@/lib/db/queries";
 import { slugify } from "@/lib/utils";
 import { z } from "zod";
+import { revalidatePath } from "next/cache";
+
+export const dynamic = "force-dynamic";
 
 const CategorySchema = z.object({
   id: z.string().uuid().optional(),
@@ -36,10 +39,11 @@ export async function POST(req: NextRequest) {
     const parsed = CategorySchema.parse(body);
     const slug = slugify(parsed.name);
     const result = await upsertCategory({ ...parsed, slug });
+    revalidatePath("/", "layout");
     return NextResponse.json({ category: result[0] }, { status: 201 });
   } catch (e) {
     if (e instanceof z.ZodError) {
-      return NextResponse.json({ error: e.errors }, { status: 400 });
+      return NextResponse.json({ error: (e as z.ZodError<any>).issues }, { status: 400 });
     }
     return NextResponse.json({ error: "Failed to save category" }, { status: 500 });
   }

@@ -11,7 +11,14 @@ import {
 import { ProductCard } from "@/components/public/ProductCard";
 import { CountdownTimer } from "@/components/public/CountdownTimer";
 import { SurveyForm } from "@/components/public/SurveyForm";
+import { TrustStrip, Icons } from "@/components/public/TrustStrip";
+import { BroMemberHome } from "@/components/public/BroMemberHome";
+import { MarketingModules } from "@/components/public/MarketingModules";
+import { CategoryScroll } from "@/components/public/CategoryScroll";
 import { formatPrice } from "@/lib/utils";
+import { db } from "@/lib/db";
+import { orders } from "@/lib/db/schema";
+import { sql } from "drizzle-orm";
 
 // Revalidate homepage every 60 seconds — fresh deals without full SSR cost
 export const revalidate = 60;
@@ -25,22 +32,25 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function HomePage() {
-  const [settings, categories, featuredProducts, trendingProducts, deals] =
+  const [settings, categories, featuredProducts, trendingProducts, deals, ordersStat] =
     await Promise.all([
       getBrandSettings(),
       getActiveCategories(),
       getProducts({ featured: true, limit: 4, sortBy: "sales" }),
       getTrendingProducts(8),
       getActiveDeals(),
+      db.select({ count: sql<number>`count(*)::int` }).from(orders),
     ]);
 
   // Find the nearest-expiring active deal for countdown
   const flashDeal = deals.find((d) => d.endsAt);
+  const totalOrders = ordersStat[0]?.count ?? 0;
+  const displayOrders = Math.max(5000, 5000 + totalOrders);
 
   return (
     <>
       {/* ── HERO ────────────────────────────────────────────────────────── */}
-      <section className="relative min-h-[520px] flex items-center overflow-hidden bg-brand">
+      <section className="relative min-h-[580px] flex items-center overflow-hidden" style={{ backgroundColor: settings.primaryColor }}>
         {/* Background media */}
         {settings.heroType === "video" && settings.heroMediaUrl ? (
           <video
@@ -49,7 +59,7 @@ export default async function HomePage() {
             muted
             loop
             playsInline
-            className="absolute inset-0 w-full h-full object-cover opacity-40"
+            className="absolute inset-0 w-full h-full object-cover opacity-30"
           />
         ) : settings.heroMediaUrl ? (
           <Image
@@ -57,111 +67,65 @@ export default async function HomePage() {
             alt="Hero"
             fill
             priority
-            className="object-cover opacity-40"
+            className="object-cover opacity-30"
             sizes="100vw"
           />
         ) : null}
 
         {/* Gradient overlays for depth */}
-        <div className="absolute inset-0 bg-gradient-to-r from-brand via-brand/80 to-transparent" />
+        <div className="absolute inset-0" style={{ background: `linear-gradient(to right, ${settings.primaryColor}, ${settings.primaryColor}ee, ${settings.primaryColor}66)` }} />
         <div
-          className="absolute top-0 right-0 w-96 h-96 rounded-full opacity-20 blur-3xl"
+          className="absolute top-0 right-0 w-[500px] h-[500px] rounded-full opacity-20 blur-3xl"
           style={{ background: `radial-gradient(circle, ${settings.accentColor}, transparent)` }}
         />
 
-        <div className="container-pad relative z-10 py-16 lg:py-20">
-          <div className="max-w-xl">
-            {/* Badge */}
-            <div
-              className="inline-flex items-center gap-2 border rounded-full px-4 py-1.5 text-xs font-bold mb-5"
-              style={{
-                borderColor: `${settings.accentColor}40`,
-                background: `${settings.accentColor}15`,
-                color: settings.accentColor,
-              }}
-            >
-              🔥 New Arrivals 2026
-            </div>
+        <div className="container-pad relative z-10 py-16 lg:py-24">
+          <div className="max-w-2xl">
+            {/* Trust Badge / Anchoring */}
 
-            <h1 className="font-display font-extrabold text-4xl sm:text-5xl lg:text-6xl text-white leading-tight mb-4">
+            <h1 className="font-display font-black text-3xl sm:text-5xl lg:text-7xl text-white leading-[1.1] mb-5 tracking-tight drop-shadow-lg">
               {settings.heroTitle || (
                 <>
-                  Discover <span style={{ color: settings.accentColor }}>Premium</span> Products Made For You
+                  Stop Settling. <br />
+                  Get <span className="text-transparent bg-clip-text" style={{ backgroundImage: `linear-gradient(45deg, ${settings.accentColor}, #ff8a00)` }}>Premium</span> Gear.
                 </>
               )}
             </h1>
 
-            <p className="text-white/60 text-base sm:text-lg mb-8 leading-relaxed">
+            <p className="text-white/80 text-base sm:text-xl mb-8 leading-relaxed max-w-xl font-medium drop-shadow-md">
               {settings.heroSubtitle ||
-                "Exclusive deals, fast delivery across Pakistan. Your satisfaction is our guarantee."}
+                "High-quality products, blazing fast delivery, and a community that actually cares. Welcome to your new favorite store."}
             </p>
 
-            <div className="flex flex-wrap gap-3">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-4 mb-10">
               <Link
                 href="/products"
-                className="inline-flex items-center gap-2 px-7 py-3.5 rounded-xl font-bold text-white text-base transition-all hover:-translate-y-0.5"
+                className="inline-flex items-center gap-2 px-8 py-4 rounded-xl font-extrabold text-white text-lg transition-all hover:-translate-y-1 hover:scale-105 active:scale-95 justify-center sm:justify-start text-center"
                 style={{
                   background: `linear-gradient(135deg, ${settings.accentColor}, #ff6b35)`,
-                  boxShadow: `0 4px 20px ${settings.accentColor}40`,
+                  boxShadow: `0 10px 30px -10px ${settings.accentColor}`,
                 }}
               >
-                {settings.heroCtaText ?? "Shop Now"} →
+                {settings.heroCtaText ?? "Shop Collection"} →
               </Link>
-              <Link
-                href="/products?deals=true"
-                className="inline-flex items-center gap-2 px-7 py-3.5 rounded-xl font-semibold text-white text-base border border-white/20 bg-white/8 hover:bg-white/12 transition-all"
-              >
-                View Deals
-              </Link>
+            </div>
+            
+            {/* Animated Testimonial Carousel Mini */}
+            <div className="bg-white/5 border border-white/10 rounded-2xl p-4 backdrop-blur-md max-w-md">
+              <div className="flex gap-1 text-accent mb-1 text-sm">
+                {Array.from({ length: (settings.heroTestimonial as any)?.rating || 5 }).map((_, i) => (
+                  <span key={i}>★</span>
+                ))}
+              </div>
+              <p className="text-white/90 text-sm font-medium italic">
+                &quot;{(settings.heroTestimonial as any)?.text || "Absolutely amazing quality! Delivered within the same day. This is the only place I shop from now."}&quot;
+              </p>
+              <p className="text-white/50 text-xs mt-2">— {(settings.heroTestimonial as any)?.author || "Fatima, Karachi"}</p>
             </div>
           </div>
         </div>
-
-        {/* Hero stats — social proof */}
-        <div className="absolute right-8 top-1/2 -translate-y-1/2 hidden xl:flex flex-col gap-4 z-10">
-          {[
-            { icon: "📦", num: "50K+", label: "Orders Delivered" },
-            { icon: "⭐", num: "4.9/5", label: "Customer Rating" },
-            { icon: "🚀", num: "24hr", label: "Fast Delivery" },
-          ].map((s) => (
-            <div
-              key={s.label}
-              className="flex items-center gap-3 border border-white/10 rounded-2xl px-5 py-3.5 backdrop-blur-sm"
-              style={{ background: "rgba(255,255,255,0.06)" }}
-            >
-              <span className="text-2xl">{s.icon}</span>
-              <div>
-                <div className="font-display font-bold text-white text-lg leading-none">
-                  {s.num}
-                </div>
-                <div className="text-white/50 text-xs mt-0.5">{s.label}</div>
-              </div>
-            </div>
-          ))}
-        </div>
       </section>
 
-      {/* ── TRUST STRIP ─────────────────────────────────────────────────── */}
-      <section className="bg-white border-b border-border">
-        <div className="container-pad py-4">
-          <div className="flex flex-wrap justify-center gap-6 sm:gap-10">
-            {[
-              { icon: "🚚", title: `Free Delivery over ${formatPrice(settings.freeShippingThreshold * 100)}`, sub: "Across Pakistan" },
-              { icon: "🔒", title: "Secure Payment", sub: "100% safe & encrypted" },
-              { icon: "✅", title: "Authentic Products", sub: "Quality guaranteed" },
-              { icon: "🔄", title: "Easy Returns", sub: "7-day return policy" },
-            ].map((t) => (
-              <div key={t.title} className="flex items-center gap-3">
-                <span className="text-xl">{t.icon}</span>
-                <div>
-                  <div className="text-sm font-bold text-text">{t.title}</div>
-                  <div className="text-xs text-muted">{t.sub}</div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
 
       {/* ── CATEGORIES ──────────────────────────────────────────────────── */}
       {categories.length > 0 && (
@@ -169,9 +133,9 @@ export default async function HomePage() {
           <div className="container-pad">
             <div className="flex items-end justify-between mb-6">
               <div>
-                <span className="section-label">Browse</span>
+                <span className="section-label">Top Picks</span>
                 <h2 className="font-display font-bold text-2xl text-brand">
-                  Shop by Category
+                  Grab What You Need
                 </h2>
               </div>
               <Link
@@ -182,12 +146,12 @@ export default async function HomePage() {
               </Link>
             </div>
 
-            <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-3 sm:gap-4">
+            <CategoryScroll>
               {categories.map((cat) => (
                 <Link
                   key={cat.id}
                   href={`/products?categoryId=${cat.id}`}
-                  className="group flex flex-col items-center p-4 bg-white rounded-2xl border-2 border-transparent hover:border-accent transition-all duration-200 hover:-translate-y-1 hover:shadow-md"
+                  className="group flex flex-col items-center p-4 bg-card-bg rounded-2xl border-2 border-transparent hover:border-accent transition-all duration-200 hover:-translate-y-1 hover:shadow-md min-w-[110px] sm:min-w-[140px] lg:min-w-[160px] snap-start"
                 >
                   {cat.imageUrl ? (
                     <div className="relative w-12 h-12 mb-3">
@@ -200,7 +164,7 @@ export default async function HomePage() {
                       />
                     </div>
                   ) : (
-                    <div className="w-12 h-12 mb-3 bg-accent/10 rounded-xl flex items-center justify-center text-2xl">
+                    <div className="w-12 h-12 mb-3 bg-accent/10 rounded-xl flex items-center justify-center text-2xl group-hover:scale-110 transition-transform">
                       🛍️
                     </div>
                   )}
@@ -209,14 +173,15 @@ export default async function HomePage() {
                   </span>
                 </Link>
               ))}
-            </div>
+            </CategoryScroll>
           </div>
         </section>
       )}
 
+
       {/* ── FLASH DEALS ─────────────────────────────────────────────────── */}
       {flashDeal && featuredProducts.length > 0 && (
-        <section className="py-12 bg-white">
+        <section className="py-12 bg-card-bg">
           <div className="container-pad">
             <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
               <div>
@@ -269,7 +234,7 @@ export default async function HomePage() {
             </div>
 
             <div
-              className="text-xs text-muted bg-white border border-border rounded-xl px-4 py-2.5 mb-5 flex items-center gap-2"
+              className="text-xs text-muted bg-card-bg border border-border rounded-xl px-4 py-2.5 mb-5 flex items-center gap-2"
             >
               🤖{" "}
               <span>
@@ -287,20 +252,28 @@ export default async function HomePage() {
         </section>
       )}
 
+      {/* ── MARKETING MODULES ────────────────────────────────────────────── */}
+      <MarketingModules modules={settings.marketingModules as any[]} />
+
       {/* ── SURVEY ──────────────────────────────────────────────────────── */}
       <section
-        className="py-10"
-        style={{ background: `linear-gradient(135deg, ${settings.primaryColor}, #1a1a2e)` }}
+        className="py-16 bg-[#f1f5f9] border-t border-brand/5 relative overflow-hidden"
       >
-        <div className="container-pad max-w-2xl text-center">
-          <div className="text-4xl mb-3">💬</div>
-          <h2 className="font-display font-bold text-2xl sm:text-3xl text-white mb-2">
+        <div className="absolute top-0 left-1/4 w-96 h-96 bg-brand/5 rounded-full blur-3xl -ml-48 -mt-48" />
+        
+        <div className="container-pad max-w-2xl text-center relative z-10">
+          <div className="inline-flex items-center justify-center w-16 h-16 bg-card-bg rounded-2xl shadow-sm border border-border mb-6 text-2xl">
+            💬
+          </div>
+          <h2 className="font-display font-black text-3xl sm:text-4xl text-brand mb-4">
             Help Us Serve You Better
           </h2>
-          <p className="text-white/60 mb-8 text-base">
-            Takes 30 seconds. Your feedback shapes our next collection.
+          <p className="text-muted mb-10 text-lg font-medium leading-relaxed">
+            Takes 30 seconds. Your feedback shapes our next exclusive collection.
           </p>
-          <SurveyForm />
+          <div className="bg-card-bg p-2 rounded-3xl shadow-xl shadow-brand/5 border border-border">
+            <SurveyForm />
+          </div>
         </div>
       </section>
     </>

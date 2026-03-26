@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Plus_Jakarta_Sans, Syne } from "next/font/google";
+import { Plus_Jakarta_Sans, Syne, Inter, Roboto, Poppins, Outfit } from "next/font/google";
 import "./globals.css";
 import { getBrandSettings } from "@/lib/db/queries";
 import { Providers } from "./providers";
@@ -17,6 +17,40 @@ const syne = Syne({
   display: "swap",
   weight: ["400", "500", "600", "700", "800"],
 });
+
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
+const roboto = Roboto({ subsets: ["latin"], variable: "--font-roboto", weight: ["400", "500", "700"], display: "swap" });
+const poppins = Poppins({ subsets: ["latin"], variable: "--font-poppins", weight: ["400", "500", "600", "700"], display: "swap" });
+const outfit = Outfit({ subsets: ["latin"], variable: "--font-outfit", display: "swap" });
+
+function getContrastColor(hexColor: string) {
+  const hex = hexColor.replace('#', '');
+  const r = parseInt(hex.substring(0, 2), 16) || 0;
+  const g = parseInt(hex.substring(2, 4), 16) || 0;
+  const b = parseInt(hex.substring(4, 6), 16) || 0;
+  const yiq = ((r * 299) + (g * 587) + (b * 114)) / 1000;
+  return yiq >= 128 ? '#000000' : '#ffffff';
+}
+
+/** Returns true if the color is too light to be readable on a white/light background */
+function isLightColor(hexColor: string): boolean {
+  const hex = hexColor.replace('#', '');
+  const r = parseInt(hex.substring(0, 2), 16) || 0;
+  const g = parseInt(hex.substring(2, 4), 16) || 0;
+  const b = parseInt(hex.substring(4, 6), 16) || 0;
+  // Relative luminance weighted check — anything above 160 is "too light" for white bg
+  const luminance = (r * 0.299 + g * 0.587 + b * 0.114);
+  return luminance > 160;
+}
+
+/** Darkens a hex color by a given percentage (0-100) */
+function darkenColor(hexColor: string, percent: number): string {
+  const hex = hexColor.replace('#', '');
+  const r = Math.max(0, Math.round((parseInt(hex.substring(0, 2), 16) || 0) * (1 - percent / 100)));
+  const g = Math.max(0, Math.round((parseInt(hex.substring(2, 4), 16) || 0) * (1 - percent / 100)));
+  const b = Math.max(0, Math.round((parseInt(hex.substring(4, 6), 16) || 0) * (1 - percent / 100)));
+  return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
+}
 
 export async function generateMetadata(): Promise<Metadata> {
   let brandName = "ShopOS";
@@ -38,7 +72,6 @@ export async function generateMetadata(): Promise<Metadata> {
     },
     twitter: { card: "summary_large_image" },
     robots: { index: true, follow: true },
-    manifest: "/manifest.json",
     icons: {
       icon: "/icons/icon-192.png",
       apple: "/icons/icon-180.png",
@@ -53,11 +86,194 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  let settings;
+  try {
+    settings = await getBrandSettings();
+  } catch {
+    settings = { primaryColor: '#0f0f1a', accentColor: '#e94560', fontFamily: 'jakarta', theme: 'light' };
+  }
+
   return (
-    <html lang="en" className={`${jakarta.variable} ${syne.variable}`}>
+    <html lang="en" 
+      data-theme={settings.theme || "light"}
+      className={`${jakarta.variable} ${syne.variable} ${inter.variable} ${roboto.variable} ${poppins.variable} ${outfit.variable}`}
+    >
+      <head>
+        <style dangerouslySetInnerHTML={{ __html: `
+          :root {
+            --brand: ${settings.primaryColor};
+            --brand-raw: ${settings.primaryColor};
+            --color-brand-900: ${settings.primaryColor};
+            --text-on-primary: ${getContrastColor(settings.primaryColor)};
+            
+            --accent: ${settings.accentColor};
+            --color-accent: ${settings.accentColor};
+            --text-on-accent: ${getContrastColor(settings.accentColor)};
+
+            /* Deep contrast: compute a readable brand-text for use on light backgrounds */
+            --brand-text: ${isLightColor(settings.primaryColor) ? '#020617' : settings.primaryColor};
+            --brand-text-muted: ${isLightColor(settings.primaryColor) ? '#334155' : darkenColor(settings.primaryColor, 20)};
+          }
+
+          /* ── LIGHT THEME (default) ──────────────────────────────────── */
+          [data-theme="light"] {
+            --bg-main: #ffffff;
+            --bg-card: #ffffff;
+            --text-main: #020617;
+            --text-muted-fg: #64748b;
+            --border-main: #e5e7eb;
+            --glass-bg: rgba(248, 250, 252, 0.8);
+            --glass-border: rgba(0, 0, 0, 0.06);
+            --color-brand: var(--brand-text); /* Contrast enforced above */
+            --shadow-main: 0 1px 3px rgba(0,0,0,0.08);
+          }
+
+          /* ── DARK THEME ────────────────────────────────────────────── */
+          [data-theme="dark"] {
+            --bg-main: #020617;
+            --bg-card: #0f172a;
+            --text-main: #f1f5f9;
+            --text-muted-fg: #94a3b8;
+            --border-main: rgba(148, 163, 184, 0.12);
+            --glass-bg: rgba(15, 23, 42, 0.7);
+            --glass-border: rgba(255, 255, 255, 0.08);
+            --color-brand: var(--text-main); /* Force light text on dark bg */
+            --shadow-main: 0 1px 3px rgba(0,0,0,0.3);
+          }
+
+          /* ── MIDNIGHT THEME ─────────────────────────────────────────── */
+          [data-theme="midnight"] {
+            --bg-main: #0a0a1a;
+            --bg-card: #12122e;
+            --text-main: #e2e8f0;
+            --text-muted-fg: #8b8fa8;
+            --border-main: rgba(130, 130, 180, 0.12);
+            --glass-bg: rgba(10, 10, 26, 0.8);
+            --glass-border: rgba(255, 255, 255, 0.06);
+            --color-brand: var(--text-main); /* Force light text */
+            --shadow-main: 0 1px 3px rgba(0,0,0,0.4);
+          }
+
+          /* ── WARM / SKIN THEME ──────────────────────────────────────── */
+          [data-theme="warm"] {
+            --bg-main: #faf5f0;
+            --bg-card: #fff8f0;
+            --text-main: #3d2c1f;
+            --text-muted-fg: #8c7a6a;
+            --border-main: #e8ddd0;
+            --glass-bg: rgba(250, 245, 240, 0.85);
+            --glass-border: rgba(0, 0, 0, 0.05);
+            --color-brand: var(--brand-text); /* Light theme uses calculated brand contrast */
+            --shadow-main: 0 1px 3px rgba(80,50,20,0.08);
+          }
+
+          /* ── OCEAN THEME ────────────────────────────────────────────── */
+          [data-theme="ocean"] {
+            --bg-main: #0c1926;
+            --bg-card: #132740;
+            --text-main: #c8ddf0;
+            --text-muted-fg: #7a9ab8;
+            --border-main: rgba(100, 160, 220, 0.12);
+            --glass-bg: rgba(12, 25, 38, 0.8);
+            --glass-border: rgba(200, 220, 240, 0.08);
+            --color-brand: var(--text-main); /* Force light text */
+            --shadow-main: 0 1px 3px rgba(0,0,0,0.3);
+          }
+
+          /* ── FOREST THEME ───────────────────────────────────────────── */
+          [data-theme="forest"] {
+            --bg-main: #0f1a12;
+            --bg-card: #1a2e1e;
+            --text-main: #d4e8d0;
+            --text-muted-fg: #7a9a78;
+            --border-main: rgba(100, 160, 100, 0.12);
+            --glass-bg: rgba(15, 26, 18, 0.8);
+            --glass-border: rgba(200, 240, 200, 0.08);
+            --color-brand: var(--text-main); /* Force light text */
+            --shadow-main: 0 1px 3px rgba(0,0,0,0.3);
+          }
+
+          body {
+            --font-sans: var(--font-${settings.fontFamily}, var(--font-jakarta)), system-ui, sans-serif;
+            --font-display: var(--font-${settings.fontFamily}, var(--font-jakarta)), system-ui, sans-serif;
+            background-color: var(--bg-main);
+            color: var(--text-main);
+          }
+        `}} />
+      </head>
       <body>
-        <Providers>{children}</Providers>
+        <Providers>
+          {children}
+        </Providers>
+
+        {/* Register Service Worker for PWA */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              if ('serviceWorker' in navigator) {
+                window.addEventListener('load', function() {
+                  navigator.serviceWorker.register('/sw.js').then(
+                    function(registration) {
+                      // Check for updates every 60s
+                      setInterval(function() { registration.update(); }, 60000);
+                      // When new SW is waiting, tell it to skip waiting
+                      registration.addEventListener('updatefound', function() {
+                        var newWorker = registration.installing;
+                        if (newWorker) {
+                          newWorker.addEventListener('statechange', function() {
+                            if (newWorker.state === 'activated' && navigator.serviceWorker.controller) {
+                              // New SW activated — reload to get fresh content
+                              window.location.reload();
+                            }
+                          });
+                        }
+                      });
+                    },
+                    function(err) {
+                      console.log('ServiceWorker registration failed: ', err);
+                    }
+                  );
+                  // Also reload if controller changes (another tab activated new SW)
+                  navigator.serviceWorker.addEventListener('controllerchange', function() {
+                    window.location.reload();
+                  });
+                });
+              }
+            `,
+          }}
+        />
+
+        {/* Global SEO Schemas (Organization & WebSite) */}
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify([
+              {
+                "@context": "https://schema.org",
+                "@type": "Organization",
+                name: "ShopOS",
+                url: process.env.NEXT_PUBLIC_APP_URL || "https://shopos.pk",
+                logo: `${process.env.NEXT_PUBLIC_APP_URL || "https://shopos.pk"}/icons/icon-512.png`,
+                sameAs: [
+                  "https://facebook.com/shopos",
+                  "https://instagram.com/shopos"
+                ]
+              },
+              {
+                "@context": "https://schema.org",
+                "@type": "WebSite",
+                name: "ShopOS",
+                url: process.env.NEXT_PUBLIC_APP_URL || "https://shopos.pk",
+                potentialAction: {
+                  "@type": "SearchAction",
+                  target: `${process.env.NEXT_PUBLIC_APP_URL || "https://shopos.pk"}/products?search={search_term_string}`,
+                  "query-input": "required name=search_term_string"
+                }
+              }
+            ]),
+          }}
+        />
       </body>
     </html>
   );

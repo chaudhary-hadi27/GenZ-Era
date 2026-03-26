@@ -14,7 +14,7 @@ const EventSchema = z.object({
   sessionId: z.string().max(36),
   productId: z.string().uuid().optional(),
   categoryId: z.string().uuid().optional(),
-  metadata: z.record(z.unknown()).optional(),
+  metadata: z.record(z.string(), z.unknown()).optional(),
   deviceType: z.enum(["mobile", "tablet", "desktop"]).optional(),
 });
 

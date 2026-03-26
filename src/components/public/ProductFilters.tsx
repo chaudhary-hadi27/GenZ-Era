@@ -1,7 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import type { Category } from "@/lib/db/schema";
+import { Select } from "@/components/ui/Input";
+import { Modal } from "@/components/ui/Modal";
+import { cn } from "@/lib/utils";
 
 interface Props {
   categories: Category[];
@@ -10,116 +14,205 @@ interface Props {
 
 export function ProductFilters({ categories, currentSearch }: Props) {
   const router = useRouter();
+  const [isModalOpen, setIsModalOpen] = useState(false);
 
-  function update(key: string, value: string) {
+  const hasFilters = currentSearch.categoryId || currentSearch.minPrice || currentSearch.maxPrice || currentSearch.sortBy !== "createdAt";
+
+  function update(updates: Record<string, string | undefined>) {
     const params = new URLSearchParams();
-    const current: Record<string, string | undefined> = { ...currentSearch, [key]: value || undefined };
+    const current: Record<string, string | undefined> = { ...currentSearch, ...updates };
+    
     Object.entries(current).forEach(([k, v]) => {
-      if (v) params.set(k, v);
+      // Clean up empty values and page param
+      if (v && k !== "page") params.set(k, v);
     });
-    params.delete("page");
+
     router.push(`/products?${params.toString()}`);
   }
 
-  return (
-    <div className="space-y-5">
-      {/* Sort */}
-      <div className="card-sm">
-        <p className="text-xs font-bold text-muted uppercase tracking-wide mb-2">Sort By</p>
-        <div className="space-y-1">
-          {[
-            { value: "createdAt", label: "Newest First" },
-            { value: "sales", label: "Best Selling" },
-            { value: "rating", label: "Top Rated" },
-            { value: "price_asc", label: "Price: Low → High" },
-            { value: "price_desc", label: "Price: High → Low" },
-          ].map((opt) => (
-            <button
-              key={opt.value}
-              onClick={() => update("sortBy", opt.value)}
-              className={`w-full text-left text-sm px-3 py-2 rounded-lg transition-colors ${
-                (currentSearch.sortBy ?? "createdAt") === opt.value
-                  ? "bg-accent/10 text-accent font-semibold"
-                  : "text-muted hover:bg-surface hover:text-text"
-              }`}
-            >
-              {opt.label}
-            </button>
-          ))}
-        </div>
+  const clearAll = () => {
+    router.push("/products");
+    setIsModalOpen(false);
+  };
+
+  const sortOptions = [
+    { value: "createdAt", label: "Newest First" },
+    { value: "sales", label: "Best Selling" },
+    { value: "rating", label: "Top Rated" },
+    { value: "price_asc", label: "Price: Low → High" },
+    { value: "price_desc", label: "Price: High → Low" },
+  ];
+
+  const categoryOptions = [
+    { value: "", label: "All Categories" },
+    ...categories.map((c) => ({ value: c.id, label: c.name })),
+  ];
+
+  const priceRanges = [
+    { label: "Under 2K", min: "0", max: "2000" },
+    { label: "2K–5K", min: "2000", max: "5000" },
+    { label: "5K–15K", min: "5000", max: "15000" },
+    { label: "15K+", min: "15000", max: "" },
+  ];
+
+  // Desktop Filter Bar
+  const DesktopFilters = () => (
+    <div className="hidden lg:flex items-center gap-4 py-4 border-b border-border mb-6">
+      <div className="w-48">
+        <Select
+          label="Category"
+          options={categoryOptions}
+          value={currentSearch.categoryId ?? ""}
+          onChange={(e) => update({ categoryId: e.target.value })}
+          className="!min-height-[40px] py-1.5"
+        />
       </div>
 
-      {/* Categories */}
-      {categories.length > 0 && (
-        <div className="card-sm">
-          <p className="text-xs font-bold text-muted uppercase tracking-wide mb-2">Category</p>
-          <div className="space-y-1">
-            <button
-              onClick={() => update("categoryId", "")}
-              className={`w-full text-left text-sm px-3 py-2 rounded-lg transition-colors ${
-                !currentSearch.categoryId
-                  ? "bg-accent/10 text-accent font-semibold"
-                  : "text-muted hover:bg-surface hover:text-text"
-              }`}
-            >
-              All Categories
-            </button>
-            {categories.map((cat) => (
-              <button
-                key={cat.id}
-                onClick={() => update("categoryId", cat.id)}
-                className={`w-full text-left text-sm px-3 py-2 rounded-lg transition-colors ${
-                  currentSearch.categoryId === cat.id
-                    ? "bg-accent/10 text-accent font-semibold"
-                    : "text-muted hover:bg-surface hover:text-text"
-                }`}
-              >
-                {cat.name}
-              </button>
-            ))}
+      <div className="w-48">
+        <Select
+          label="Sort By"
+          options={sortOptions}
+          value={currentSearch.sortBy ?? "createdAt"}
+          onChange={(e) => update({ sortBy: e.target.value })}
+          className="!min-height-[40px] py-1.5"
+        />
+      </div>
+
+      <div className="flex-1 flex items-end gap-2">
+        <div className="flex-1 max-w-[300px]">
+          <label className="label">Price Range (Rs.)</label>
+          <div className="flex gap-2">
+            <input
+              type="number"
+              placeholder="Min"
+              defaultValue={currentSearch.minPrice}
+              onBlur={(e) => update({ minPrice: e.target.value })}
+              className="input !min-height-[40px] py-1.5 text-sm"
+            />
+            <input
+              type="number"
+              placeholder="Max"
+              defaultValue={currentSearch.maxPrice}
+              onBlur={(e) => update({ maxPrice: e.target.value })}
+              className="input !min-height-[40px] py-1.5 text-sm"
+            />
           </div>
         </div>
-      )}
-
-      {/* Price Range */}
-      <div className="card-sm">
-        <p className="text-xs font-bold text-muted uppercase tracking-wide mb-3">Price Range (Rs.)</p>
-        <div className="flex gap-2">
-          <input
-            type="number"
-            placeholder="Min"
-            defaultValue={currentSearch.minPrice}
-            onBlur={(e) => update("minPrice", e.target.value)}
-            className="input flex-1 py-2 text-sm"
-          />
-          <input
-            type="number"
-            placeholder="Max"
-            defaultValue={currentSearch.maxPrice}
-            onBlur={(e) => update("maxPrice", e.target.value)}
-            className="input flex-1 py-2 text-sm"
-          />
-        </div>
-        <div className="flex flex-wrap gap-1.5 mt-2">
-          {[
-            { label: "Under 2K", min: "0", max: "2000" },
-            { label: "2K–5K", min: "2000", max: "5000" },
-            { label: "5K–15K", min: "5000", max: "15000" },
-            { label: "15K+", min: "15000", max: "" },
-          ].map((r) => (
-            <button
-              key={r.label}
-              onClick={() => {
-                update("minPrice", r.min);
-                update("maxPrice", r.max);
-              }}
-              className="text-xs px-2.5 py-1 rounded-full border border-border text-muted hover:border-accent hover:text-accent transition-colors"
-            >
-              {r.label}
-            </button>
-          ))}
-        </div>
+        
+        {hasFilters && (
+          <button
+            onClick={clearAll}
+            className="btn-ghost text-xs font-bold text-accent h-[40px] px-3"
+          >
+            Clear All
+          </button>
+        )}
       </div>
     </div>
+  );
+
+  return (
+    <>
+      {/* Mobile Toggle */}
+      <div className="lg:hidden flex items-center justify-between py-3 border-b border-border mb-4 sticky top-[var(--header-h)] bg-surface z-20">
+        <button
+          onClick={() => setIsModalOpen(true)}
+          className="flex items-center gap-2 px-4 py-2 bg-white border border-border rounded-xl shadow-sm text-sm font-bold text-brand"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+          Filters {hasFilters && <span className="w-2 h-2 bg-accent rounded-full" />}
+        </button>
+
+        <div className="flex gap-2 mr-2">
+          {hasFilters && (
+            <button
+              onClick={clearAll}
+              className="text-xs font-bold text-accent px-2 py-1"
+            >
+              Clear
+            </button>
+          )}
+        </div>
+      </div>
+
+      <DesktopFilters />
+
+      {/* Mobile Modal */}
+      <Modal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        title="Filters & Sort"
+        size="sm"
+      >
+        <div className="space-y-6">
+          <Select
+            label="Category"
+            options={categoryOptions}
+            value={currentSearch.categoryId ?? ""}
+            onChange={(e) => update({ categoryId: e.target.value })}
+          />
+
+          <Select
+            label="Sort By"
+            options={sortOptions}
+            value={currentSearch.sortBy ?? "createdAt"}
+            onChange={(e) => update({ sortBy: e.target.value })}
+          />
+
+          <div>
+            <label className="label">Price Range (Rs.)</label>
+            <div className="flex gap-2 mb-3">
+              <input
+                type="number"
+                placeholder="Min"
+                defaultValue={currentSearch.minPrice}
+                onBlur={(e) => update({ minPrice: e.target.value })}
+                className="input text-sm"
+              />
+              <input
+                type="number"
+                placeholder="Max"
+                defaultValue={currentSearch.maxPrice}
+                onBlur={(e) => update({ maxPrice: e.target.value })}
+                className="input text-sm"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {priceRanges.map((r) => (
+                <button
+                  key={r.label}
+                  onClick={() => update({ minPrice: r.min, maxPrice: r.max })}
+                  className={cn(
+                    "text-xs py-2 rounded-lg border border-border transition-colors",
+                    currentSearch.minPrice === r.min && currentSearch.maxPrice === r.max
+                      ? "bg-accent border-accent text-white"
+                      : "bg-surface text-muted hover:border-accent hover:text-accent"
+                  )}
+                >
+                  {r.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="pt-4 flex gap-3">
+            <button
+              onClick={() => setIsModalOpen(false)}
+              className="btn-primary flex-1 py-3"
+            >
+              Show Results
+            </button>
+            {hasFilters && (
+              <button
+                onClick={clearAll}
+                className="btn-secondary px-6"
+              >
+                Reset
+              </button>
+            )}
+          </div>
+        </div>
+      </Modal>
+    </>
   );
 }

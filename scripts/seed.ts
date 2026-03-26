@@ -216,7 +216,7 @@ async function seed() {
     type: "percentage",
     scope: "products",
     value: 30,
-    productIds: insertedProducts.slice(0, 4).map(p => p.id),
+    productIds: insertedProducts.slice(0, 4).map((p: any) => p.id),
     startsAt: new Date(),
     endsAt: dealEnd,
     isActive: true,

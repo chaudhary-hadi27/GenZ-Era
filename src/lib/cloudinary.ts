@@ -89,6 +89,36 @@ export async function uploadBrandImage(
 }
 
 /**
+ * Upload a hero video.
+ * - Cloudinary auto-converts to optimal format
+ * - Limited to 100MB for hero videos
+ */
+export async function uploadHeroVideo(
+  fileBuffer: Buffer,
+  folder = "shopos/hero"
+): Promise<UploadResult> {
+  return new Promise((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream(
+      {
+        folder,
+        resource_type: "video",
+        overwrite: false,
+      },
+      (error, result) => {
+        if (error || !result) return reject(error);
+        resolve({
+          url: result.secure_url,
+          publicId: result.public_id,
+          width: result.width || 0,
+          height: result.height || 0,
+        });
+      }
+    );
+    stream.end(fileBuffer);
+  });
+}
+
+/**
  * Delete an image from Cloudinary by public_id.
  * Call this when admin replaces or deletes a product/logo.
  */

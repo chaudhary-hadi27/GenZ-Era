@@ -3,6 +3,7 @@ import Image from "next/image";
 import { formatPrice, discountPercent, getCoverImage } from "@/lib/utils";
 import { StarRating } from "@/components/ui/StarRating";
 import { AddToCartButton } from "./AddToCartButton";
+import { WishlistButton } from "./WishlistButton";
 import type { Product } from "@/lib/db/schema";
 
 interface ProductCardProps {
@@ -39,25 +40,31 @@ export function ProductCard({ product, dealPrice, priority = false }: ProductCar
           />
 
           {/* Badges top-left */}
-          <div className="absolute top-2.5 left-2.5 flex flex-col gap-1">
+          <div className="absolute top-2.5 left-2.5 flex flex-col gap-1 z-10">
             {savings >= 10 && (
               <span className="badge-sale">-{savings}%</span>
             )}
             {isLowStock && !isOutOfStock && (
-              <span className="badge-low text-[10px]">Only {product.stock} left</span>
+              <span className="badge-low text-[10px] animate-pulse2">Only {product.stock} left</span>
             )}
             {dealPrice && !savings && (
               <span className="badge-hot">DEAL</span>
             )}
           </div>
+          
+          {/* Wishlist Heart top-right */}
+          <div className="absolute top-2.5 right-2.5 z-10">
+            <WishlistButton productId={product.id} className="w-8 h-8 shadow-sm" iconSize="text-sm" />
+          </div>
 
           {/* Out of stock overlay */}
           {isOutOfStock && (
-            <div className="absolute inset-0 bg-white/70 flex items-center justify-center">
+            <div className="absolute inset-0 bg-white/70 flex items-center justify-center z-20">
               <span className="text-sm font-bold text-muted">Out of Stock</span>
             </div>
           )}
         </div>
+
       </Link>
 
       {/* Info */}
@@ -96,7 +103,7 @@ export function ProductCard({ product, dealPrice, priority = false }: ProductCar
 
         {/* Social proof — psychological trigger */}
         {product.totalSales > 20 && (
-          <p className="text-[11px] text-accent font-semibold mb-2.5">
+          <p className="text-[11px] text-accent font-semibold mb-2.5 bg-accent/5 inline-flex items-center px-2 py-0.5 rounded-full border border-accent/20">
             🔥 {product.totalSales}+ sold
           </p>
         )}

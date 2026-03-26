@@ -119,7 +119,7 @@ export async function POST(req: NextRequest) {
     }
   } catch (e) {
     if (e instanceof z.ZodError) {
-      return NextResponse.json({ error: e.errors }, { status: 400 });
+      return NextResponse.json({ error: (e as z.ZodError<any>).issues }, { status: 400 });
     }
     console.error("AI advisor error:", e);
     return NextResponse.json(

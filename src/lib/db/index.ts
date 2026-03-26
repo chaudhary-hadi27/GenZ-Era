@@ -12,7 +12,7 @@ import * as schema from "./schema";
 import https from "https";
 
 // Custom fetch for Neon that enforces IPv4 using https.request
-neonConfig.fetchFunction = async (url, options) => {
+neonConfig.fetchFunction = async (url: any, options: any) => {
   const urlObj = new URL(url.toString());
   return new Promise((resolve, reject) => {
     const req = https.request({

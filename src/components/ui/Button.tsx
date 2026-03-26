@@ -51,6 +51,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
           "inline-flex items-center justify-center gap-2 transition-all duration-200",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
           "disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none",
+          "whitespace-normal break-words h-auto text-center leading-snug",
           variantClasses[variant],
           sizeClasses[size],
           fullWidth && "w-full",

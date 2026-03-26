@@ -22,7 +22,7 @@ import {
   users,
   relatedProducts,
 } from "./schema";
-import { eq, desc, asc, and, gte, lte, sql, inArray, like, ne } from "drizzle-orm";
+import { eq, desc, asc, and, gte, lte, sql, inArray, like, ilike, ne, or, isNull } from "drizzle-orm";
 
 // ─── HELPERS ──────────────────────────────────────────────────────────────────
 
@@ -79,15 +79,29 @@ export async function getActiveCategories() {
   return db
     .select()
     .from(categories)
-    .where(eq(categories.isActive, true))
+    .where(and(eq(categories.isActive, true), isNull(categories.deletedAt)))
     .orderBy(asc(categories.sortOrder));
+}
+
+export async function getCategory(idOrSlug: string) {
+  const rows = await db
+    .select()
+    .from(categories)
+    .where(
+      and(
+        or(eq(categories.id, idOrSlug), eq(categories.slug, idOrSlug)),
+        isNull(categories.deletedAt)
+      )
+    )
+    .limit(1);
+  return rows[0] ?? null;
 }
 
 export async function getCategoryBySlug(slug: string) {
   const rows = await db
     .select()
     .from(categories)
-    .where(and(eq(categories.slug, slug), eq(categories.isActive, true)))
+    .where(and(eq(categories.slug, slug), eq(categories.isActive, true), isNull(categories.deletedAt)))
     .limit(1);
   return rows[0] ?? null;
 }
@@ -111,7 +125,7 @@ export async function getProductBySlug(slug: string) {
   const rows = await db
     .select()
     .from(products)
-    .where(and(eq(products.slug, slug), eq(products.isActive, true)))
+    .where(and(eq(products.slug, slug), eq(products.isActive, true), isNull(products.deletedAt)))
     .limit(1);
   return rows[0] ?? null;
 }
@@ -120,7 +134,7 @@ export async function getProductById(id: string) {
   const rows = await db
     .select()
     .from(products)
-    .where(eq(products.id, id))
+    .where(and(eq(products.id, id), isNull(products.deletedAt)))
     .limit(1);
   return rows[0] ?? null;
 }
@@ -144,7 +158,7 @@ export async function getProducts({
   maxPaisa?: number;
   sortBy?: "createdAt" | "price_asc" | "price_desc" | "sales" | "rating";
 } = {}) {
-  const conditions = [eq(products.isActive, true)];
+  const conditions = [eq(products.isActive, true), isNull(products.deletedAt)];
   if (categoryId) conditions.push(eq(products.categoryId, categoryId));
   if (featured !== undefined) conditions.push(eq(products.isFeatured, featured));
   if (search) conditions.push(like(products.name, `%${search}%`));
@@ -175,7 +189,7 @@ export async function getTrendingProducts(limit = 8) {
   return db
     .select()
     .from(products)
-    .where(eq(products.isActive, true))
+    .where(and(eq(products.isActive, true), isNull(products.deletedAt)))
     .orderBy(desc(products.totalViews), desc(products.totalSales))
     .limit(limit);
 }
@@ -193,7 +207,13 @@ export async function getRelatedProducts(productId: string) {
   return db
     .select()
     .from(products)
-    .where(and(inArray(products.id, ids), eq(products.isActive, true)));
+    .where(
+      and(
+        inArray(products.id, ids),
+        eq(products.isActive, true),
+        isNull(products.deletedAt)
+      )
+    );
 }
 
 export async function upsertProduct(
@@ -207,6 +227,17 @@ export async function upsertProduct(
       .returning();
   }
   return db.insert(products).values(data).returning();
+}
+
+export async function deleteProduct(id: string) {
+  // Also remove from all wishlists when product is soft-deleted
+  await db.delete(wishlists).where(eq(wishlists.productId, id));
+  
+  return db
+    .update(products)
+    .set({ deletedAt: new Date(), isActive: false })
+    .where(eq(products.id, id))
+    .returning();
 }
 
 export async function incrementProductViews(productId: string) {
@@ -244,8 +275,9 @@ export async function getActiveDeals() {
     .where(
       and(
         eq(deals.isActive, true),
-        lte(deals.startsAt, now),
-        sql`(${deals.endsAt} IS NULL OR ${deals.endsAt} > ${now})`
+        isNull(deals.deletedAt),
+        or(isNull(deals.startsAt), lte(deals.startsAt, now)),
+        or(isNull(deals.endsAt), gte(deals.endsAt, now))
       )
     )
     .orderBy(desc(deals.startsAt));
@@ -257,6 +289,7 @@ export async function getDealForProduct(
 ): Promise<typeof deals.$inferSelect | null> {
   const activeSql = and(
     eq(deals.isActive, true),
+    isNull(deals.deletedAt),
     lte(deals.startsAt, new Date()),
     sql`(${deals.endsAt} IS NULL OR ${deals.endsAt} > NOW())`
   );
@@ -311,10 +344,17 @@ export async function validateCoupon(
   coupon?: typeof coupons.$inferSelect;
   error?: string;
 }> {
+  const codeUpper = code.toUpperCase();
   const rows = await db
     .select()
     .from(coupons)
-    .where(and(eq(coupons.code, code.toUpperCase()), eq(coupons.isActive, true)))
+    .where(
+      and(
+        eq(coupons.code, codeUpper),
+        eq(coupons.isActive, true),
+        isNull(coupons.deletedAt)
+      )
+    )
     .limit(1);
 
   if (!rows.length) return { valid: false, error: "Invalid coupon code" };
@@ -455,7 +495,7 @@ export async function getOrdersByUser(userId: string) {
   return db
     .select()
     .from(orders)
-    .where(eq(orders.userId, userId))
+    .where(and(eq(orders.userId, userId), isNull(orders.deletedAt)))
     .orderBy(desc(orders.createdAt));
 }
 
@@ -463,7 +503,7 @@ export async function getOrderWithItems(orderId: string) {
   const order = await db
     .select()
     .from(orders)
-    .where(eq(orders.id, orderId))
+    .where(and(eq(orders.id, orderId), isNull(orders.deletedAt)))
     .limit(1);
   if (!order.length) return null;
 
@@ -473,6 +513,58 @@ export async function getOrderWithItems(orderId: string) {
     .where(eq(orderItems.orderId, orderId));
 
   return { ...order[0], items };
+}
+
+export async function cancelOrder(orderId: string, userId: string) {
+  // Validate ownership and status
+  const orderRow = await db
+    .select()
+    .from(orders)
+    .where(and(eq(orders.id, orderId), eq(orders.userId, userId), isNull(orders.deletedAt)))
+    .limit(1);
+
+  if (!orderRow.length) return { error: "Order not found" };
+  if (orderRow[0].status !== "pending") return { error: "Only pending orders can be cancelled" };
+
+  // Get order items to restore stock
+  const items = await db
+    .select()
+    .from(orderItems)
+    .where(eq(orderItems.orderId, orderId));
+
+  await db.transaction(async (tx) => {
+    // Update order status
+    await tx.update(orders).set({ status: "cancelled", updatedAt: new Date() }).where(eq(orders.id, orderId));
+
+    // Restore stock for each item
+    for (const item of items) {
+      if (item.productId) {
+        await tx.update(products).set({
+          stock: sql`${products.stock} + ${item.quantity}`,
+          totalSales: sql`${products.totalSales} - ${item.quantity}`,
+        }).where(eq(products.id, item.productId));
+      }
+    }
+  });
+
+  return { success: true };
+}
+
+export async function updateOrderStatus(
+  orderId: string,
+  data: { status?: string; trackingNumber?: string; isPaid?: boolean; adminNotes?: string }
+) {
+  const updates: Record<string, unknown> = { updatedAt: new Date() };
+  if (data.status) updates.status = data.status;
+  if (data.trackingNumber !== undefined) updates.trackingNumber = data.trackingNumber;
+  if (data.isPaid !== undefined) updates.isPaid = data.isPaid;
+  if (data.adminNotes !== undefined) updates.adminNotes = data.adminNotes;
+
+  if (data.status === "shipped") updates.shippedAt = new Date();
+  if (data.status === "delivered") updates.deliveredAt = new Date();
+
+  const [updated] = await db.update(orders).set(updates).where(eq(orders.id, orderId)).returning();
+  return updated;
 }
 
 export async function getAdminOrders({
@@ -486,21 +578,29 @@ export async function getAdminOrders({
   limit?: number;
   offset?: number;
 } = {}) {
-  const conditions = [];
+  const conditions: any[] = [isNull(orders.deletedAt)];
   if (status) conditions.push(eq(orders.status, status as typeof orders.$inferSelect["status"]));
+  if (search) {
+    conditions.push(
+      or(
+        ilike(orders.orderNumber, `%${search}%`),
+        ilike(users.name, `%${search}%`),
+        ilike(users.email, `%${search}%`)
+      )
+    );
+  }
 
-  const query = db
+  return db
     .select({
       order: orders,
       user: { name: users.name, email: users.email },
     })
     .from(orders)
     .leftJoin(users, eq(orders.userId, users.id))
+    .where(conditions.length ? and(...conditions) : undefined)
     .orderBy(desc(orders.createdAt))
     .limit(limit)
     .offset(offset);
-
-  return query;
 }
 
 // ─── ANALYTICS ────────────────────────────────────────────────────────────────

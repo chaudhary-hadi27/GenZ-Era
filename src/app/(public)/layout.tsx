@@ -3,6 +3,7 @@ import { Header } from "@/components/public/Header";
 import { Footer } from "@/components/public/Footer";
 import { CartDrawer } from "@/components/public/CartDrawer";
 import { PWAInstallPopup } from "@/components/public/PWAInstallPopup";
+import { WhatsAppButton } from "@/components/public/WhatsAppButton";
 
 export default async function PublicLayout({
   children,
@@ -27,12 +28,16 @@ export default async function PublicLayout({
       */}
       <main
         className="flex-1"
-        style={{ paddingTop: "var(--header-h)", paddingBottom: "var(--mobile-nav-h, 0px)" }}
+        style={{ paddingTop: "var(--header-h)" }}
       >
         {children}
+        <Footer settings={settings} />
       </main>
 
-      <Footer settings={settings} />
+      {/* Floating WhatsApp Button */}
+      {settings.whatsappNumber && (
+        <WhatsAppButton number={settings.whatsappNumber} />
+      )}
 
       {/* Client-side cart drawer — reads Zustand */}
       <CartDrawer freeShippingThreshold={settings.freeShippingThreshold * 100} />

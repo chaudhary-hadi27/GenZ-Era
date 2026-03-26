@@ -6,6 +6,9 @@ import { deals } from "@/lib/db/schema";
 import { getActiveDeals } from "@/lib/db/queries";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
+import { revalidatePath } from "next/cache";
+
+export const dynamic = "force-dynamic";
 
 const DealSchema = z.object({
   name: z.string().min(2).max(150),
@@ -47,10 +50,11 @@ export async function POST(req: NextRequest) {
       })
       .returning();
 
+    revalidatePath("/", "layout");
     return NextResponse.json({ deal }, { status: 201 });
   } catch (e) {
     if (e instanceof z.ZodError) {
-      return NextResponse.json({ error: e.errors }, { status: 400 });
+      return NextResponse.json({ error: (e as z.ZodError<any>).issues }, { status: 400 });
     }
     console.error(e);
     return NextResponse.json({ error: "Failed to create deal" }, { status: 500 });
@@ -65,5 +69,6 @@ export async function PATCH(req: NextRequest) {
   }
   const { id, isActive } = await req.json();
   await db.update(deals).set({ isActive }).where(eq(deals.id, id));
+  revalidatePath("/", "layout");
   return NextResponse.json({ ok: true });
 }

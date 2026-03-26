@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { getApprovedReviews, submitReview, approveReview } from "@/lib/db/queries";
+import { getApprovedReviews, submitReview, approveReview, getBrandSettings } from "@/lib/db/queries";
 import { db } from "@/lib/db";
-import { reviews } from "@/lib/db/schema";
+import { reviews, users } from "@/lib/db/schema";
 import { eq, desc } from "drizzle-orm";
 import { z } from "zod";
 
@@ -22,10 +22,13 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "productId required" }, { status: 400 });
   }
 
-  // Admin can see all reviews; public only sees approved
   const session = await getServerSession(authOptions);
   // @ts-expect-error
   const isAdmin = session?.user?.role === "admin";
+
+  // Check if moderation is enabled
+  const settings = await getBrandSettings();
+  const moderationOn = settings.reviewModerationEnabled !== false;
 
   if (isAdmin) {
     const rows = await db
@@ -36,6 +39,23 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ reviews: rows });
   }
 
+  if (!moderationOn) {
+    // Moderation OFF — show ALL reviews
+    const rows = await db
+      .select({
+        review: reviews,
+        userName: users.name,
+        userImage: users.image,
+      })
+      .from(reviews)
+      .leftJoin(users, eq(reviews.userId, users.id))
+      .where(eq(reviews.productId, productId))
+      .orderBy(desc(reviews.createdAt))
+      .limit(50);
+    return NextResponse.json({ reviews: rows });
+  }
+
+  // Moderation ON — only approved reviews
   const rows = await getApprovedReviews(productId);
   return NextResponse.json({ reviews: rows });
 }
@@ -57,12 +77,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Check if moderation is enabled
+    const settings = await getBrandSettings();
+    const moderationOn = settings.reviewModerationEnabled !== false;
+
     await submitReview({
       ...parsed,
       userId,
-      // Reviews are NOT approved by default — user sees "submitted" but doesn't
-      // know it's pending. They cannot see other unnapproved reviews. ✓ Psych trick.
-      isApproved: false,
+      isApproved: !moderationOn, // Auto-approve when moderation is OFF
     });
 
     return NextResponse.json({
@@ -70,9 +92,9 @@ export async function POST(req: NextRequest) {
     });
   } catch (e) {
     if (e instanceof z.ZodError) {
-      return NextResponse.json({ error: e.errors }, { status: 400 });
+      return NextResponse.json({ error: (e as z.ZodError<any>).issues }, { status: 400 });
     }
-    return NextResponse.json({ error: "Failed to submit review" }, { status: 500 });
+    return NextResponse.json({ error: "Submit failed" }, { status: 500 });
   }
 }
 

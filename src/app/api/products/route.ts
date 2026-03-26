@@ -4,6 +4,9 @@ import { authOptions } from "@/lib/auth";
 import { getProducts, upsertProduct } from "@/lib/db/queries";
 import { slugify } from "@/lib/utils";
 import { z } from "zod";
+import { revalidatePath } from "next/cache";
+
+export const dynamic = "force-dynamic";
 
 const ProductSchema = z.object({
   id: z.string().uuid().optional(),
@@ -95,7 +98,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ product: result[0] }, { status: 201 });
   } catch (e) {
     if (e instanceof z.ZodError) {
-      return NextResponse.json({ error: e.errors }, { status: 400 });
+      return NextResponse.json({ error: (e as z.ZodError<any>).issues }, { status: 400 });
     }
     console.error(e);
     return NextResponse.json({ error: "Failed to save product" }, { status: 500 });

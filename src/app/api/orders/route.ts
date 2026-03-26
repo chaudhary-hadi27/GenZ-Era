@@ -2,13 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { createOrder, getAdminOrders, validateCoupon, applyCoupon, getProductById } from "@/lib/db/queries";
+import { db } from "@/lib/db";
+import { users } from "@/lib/db/schema";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 
 const OrderSchema = z.object({
   items: z.array(z.object({
     productId: z.string().uuid(),
     quantity: z.number().int().positive(),
-    selectedVariants: z.record(z.string()).default({}),
+    selectedVariants: z.record(z.string(), z.string()).default({}),
   })).min(1),
   shippingAddress: z.object({
     name: z.string().min(2).max(100),
@@ -30,7 +33,7 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const parsed = OrderSchema.parse(body);
+    const parsed = OrderSchema.extend({ useCoins: z.boolean().optional() }).parse(body);
 
     // Fetch products and compute prices server-side (never trust client prices)
     const productRows = await Promise.all(
@@ -95,14 +98,34 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const totalInPaisa = subtotalInPaisa - discountInPaisa;
+    // Handle Coin Discount (1 coin = Rs. 1 = 100 paisa)
+    let coinDiscountInPaisa = 0;
+    if (userId && parsed.useCoins) {
+      const dbUser = await db.query.users.findFirst({
+        where: eq(users.id, userId),
+        columns: { coins: true }
+      });
+      if (dbUser && dbUser.coins > 0) {
+        // Can't use more coins than order total
+        const remainingPaisa = subtotalInPaisa - discountInPaisa;
+        const maxCoinsCanUse = Math.floor(remainingPaisa / 100);
+        const coinsToUse = Math.min(dbUser.coins, maxCoinsCanUse);
+        if (coinsToUse > 0) {
+          coinDiscountInPaisa = coinsToUse * 100;
+          const { addCoins } = await import("@/lib/db/queries");
+          await addCoins(userId, -coinsToUse, "spent_on_order");
+        }
+      }
+    }
+
+    const totalInPaisa = subtotalInPaisa - discountInPaisa - coinDiscountInPaisa;
 
     const order = await createOrder({
       userId,
       shippingAddress: parsed.shippingAddress,
       items: lineItems,
       subtotalInPaisa,
-      discountInPaisa,
+      discountInPaisa: discountInPaisa + coinDiscountInPaisa,
       totalInPaisa,
       paymentMethod: parsed.paymentMethod,
       source: parsed.source,
@@ -111,10 +134,18 @@ export async function POST(req: NextRequest) {
       notes: parsed.notes,
     });
 
-    // Award coins: 1 coin per Rs. 100 spent
+    // Award coins: 1 coin per Rs. 100 spent (2x for Pro users)
     if (userId) {
       const { addCoins } = await import("@/lib/db/queries");
-      const coinsEarned = Math.floor(totalInPaisa / 10000); // 10000 paisa = Rs. 100 = 1 coin
+      const dbUser = await db.query.users.findFirst({
+        where: eq(users.id, userId),
+        columns: { isPro: true }
+      });
+      const isPro = dbUser?.isPro || false;
+      
+      let coinsEarned = Math.floor(totalInPaisa / 10000); 
+      if (isPro) coinsEarned *= 2;
+      
       if (coinsEarned > 0) {
         await addCoins(userId, coinsEarned, "order_reward", order.id);
       }
@@ -123,7 +154,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ order }, { status: 201 });
   } catch (e) {
     if (e instanceof z.ZodError) {
-      return NextResponse.json({ error: e.errors }, { status: 400 });
+      return NextResponse.json({ error: (e as z.ZodError<any>).issues }, { status: 400 });
     }
     console.error(e);
     return NextResponse.json({ error: "Failed to create order" }, { status: 500 });
@@ -149,5 +180,68 @@ export async function GET(req: NextRequest) {
   } catch (e) {
     console.error(e);
     return NextResponse.json({ error: "Failed to fetch orders" }, { status: 500 });
+  }
+}
+
+// DELETE /api/orders — customer deletes own order history
+export async function DELETE(req: NextRequest) {
+  const session = await getServerSession(authOptions);
+  // @ts-expect-error
+  const userId: string | null = session?.user?.id ?? null;
+  if (!userId) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  try {
+    const { orderId, clearAll } = await req.json();
+    const { orders, orderItems } = await import("@/lib/db/schema");
+    const { and, eq: eq2 } = await import("drizzle-orm");
+
+    if (clearAll) {
+      // Delete all orders for this user that are delivered or cancelled
+      const userOrders = await db
+        .select({ id: orders.id, status: orders.status })
+        .from(orders)
+        .where(eq2(orders.userId, userId));
+      
+      const deletableOrders = userOrders.filter(
+        (o) => o.status === "delivered" || o.status === "cancelled"
+      );
+      
+      for (const o of deletableOrders) {
+        await db.delete(orderItems).where(eq2(orderItems.orderId, o.id));
+        await db.delete(orders).where(eq2(orders.id, o.id));
+      }
+      
+      return NextResponse.json({ deleted: deletableOrders.length });
+    }
+
+    if (!orderId) {
+      return NextResponse.json({ error: "orderId required" }, { status: 400 });
+    }
+
+    // Verify ownership and status
+    const order = await db.query.orders.findFirst({
+      where: and(eq2(orders.id, orderId), eq2(orders.userId, userId)),
+    });
+
+    if (!order) {
+      return NextResponse.json({ error: "Order not found" }, { status: 404 });
+    }
+
+    if (order.status !== "delivered" && order.status !== "cancelled") {
+      return NextResponse.json(
+        { error: "Can only delete delivered or cancelled orders" },
+        { status: 400 }
+      );
+    }
+
+    await db.delete(orderItems).where(eq2(orderItems.orderId, orderId));
+    await db.delete(orders).where(eq2(orders.id, orderId));
+
+    return NextResponse.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    return NextResponse.json({ error: "Failed to delete order" }, { status: 500 });
   }
 }

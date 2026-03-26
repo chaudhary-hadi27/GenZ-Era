@@ -9,10 +9,10 @@ import { getUserByEmail } from "@/lib/db/queries";
 import { users, accounts, sessions, verificationTokens } from "@/lib/db/schema";
 
 export const authOptions: NextAuthOptions = {
-  // @ts-expect-error – DrizzleAdapter types slightly differ between auth libs
   adapter: DrizzleAdapter(db, {
     usersTable: users,
     accountsTable: accounts,
+    // @ts-expect-error - DrizzleAdapter expects sessionToken to be PK
     sessionsTable: sessions,
     verificationTokensTable: verificationTokens,
   }),
@@ -68,11 +68,24 @@ export const authOptions: NextAuthOptions = {
         token.id = user.id;
         // @ts-expect-error – custom fields
         token.role = user.role ?? "customer";
-        // @ts-expect-error
-        token.isPro = user.isPro ?? false;
-        // @ts-expect-error
-        token.coins = user.coins ?? 0;
       }
+
+      // Always fetch fresh status from DB to prevent stale UI issues
+      if (token.id) {
+        try {
+          const { db } = await import("@/lib/db");
+          const { users } = await import("@/lib/db/schema");
+          const { eq } = await import("drizzle-orm");
+          const [dbUser] = await db.select({ coins: users.coins, isPro: users.isPro }).from(users).where(eq(users.id, token.id as string)).limit(1);
+          if (dbUser) {
+            token.coins = dbUser.coins || 0;
+            token.isPro = dbUser.isPro || false;
+          }
+        } catch (e) {
+          // Silent fallback
+        }
+      }
+
       // Allow client-side session update (e.g. after earning coins)
       if (trigger === "update" && session) {
         token = { ...token, ...session };

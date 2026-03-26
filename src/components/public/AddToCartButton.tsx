@@ -69,19 +69,19 @@ export function AddToCartButton({
       onClick={handleAdd}
       disabled={disabled}
       className={cn(
-        "inline-flex items-center justify-center gap-2 font-bold transition-all duration-200",
+        "inline-flex items-center justify-center gap-2 font-bold transition-all duration-300",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
         sizeClasses[size],
         fullWidth && "w-full",
         added
-          ? "bg-success text-white"
+          ? "bg-success text-white scale-105 shadow-md shadow-success/30"
           : disabled
           ? "bg-surface text-muted cursor-not-allowed"
-          : "bg-brand text-white hover:bg-accent active:scale-95",
+          : "bg-brand text-white hover:bg-accent hover:-translate-y-0.5 hover:shadow-lg active:scale-95 active:shadow-sm",
         className
       )}
     >
-      {added ? "✓ Added!" : disabled ? "Out of Stock" : "🛒 Add to Cart"}
+      {added ? "✓ Added to Cart!" : disabled ? "Out of Stock" : "🛒 Add to Cart"}
     </button>
   );
 }

@@ -76,38 +76,6 @@ export function ReviewSection({
           <h2 className="font-display font-bold text-xl text-brand mb-4">
             Customer Reviews
           </h2>
-          <div className="flex items-center gap-4">
-            <div>
-              <div className="font-display font-extrabold text-5xl text-brand">
-                {averageRating.toFixed(1)}
-              </div>
-              <StarRating rating={averageRating} count={reviewCount} size="md" />
-              <p className="text-xs text-muted mt-1">{reviewCount} verified reviews</p>
-            </div>
-            {/* Distribution bars */}
-            <div className="space-y-1.5 min-w-[160px]">
-              {dist.map(({ star, count }) => {
-                const pct = reviewCount > 0 ? (count / reviewCount) * 100 : 0;
-                return (
-                  <button
-                    key={star}
-                    onClick={() => setFilter(filter === star ? null : star)}
-                    className="flex items-center gap-2 w-full hover:opacity-80"
-                  >
-                    <span className="text-xs text-muted w-3">{star}</span>
-                    <span className="text-yellow-400 text-xs">★</span>
-                    <div className="flex-1 progress-bar h-2">
-                      <div
-                        className="progress-fill h-full"
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                    <span className="text-xs text-muted w-5">{count}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
         </div>
 
         <Button
@@ -118,6 +86,51 @@ export function ReviewSection({
           {showForm ? "Cancel" : "✍️ Write a Review"}
         </Button>
       </div>
+
+      <div className="grid lg:grid-cols-[280px_1fr] gap-8 items-start">
+        {/* Sticky review summary on desktop */}
+        <div className="lg:sticky lg:top-24 space-y-4">
+          <div className="card p-5">
+            <div className="text-center mb-4">
+              <div className="font-display font-extrabold text-5xl text-brand">
+                {averageRating.toFixed(1)}
+              </div>
+              <StarRating rating={averageRating} count={reviewCount} size="md" />
+              <p className="text-xs text-muted mt-1">{reviewCount} verified reviews</p>
+            </div>
+            {/* Distribution bars */}
+            <div className="space-y-1.5">
+              {dist.map(({ star, count }) => {
+                const pct = reviewCount > 0 ? (count / reviewCount) * 100 : 0;
+                return (
+                  <button
+                    key={star}
+                    onClick={() => setFilter(filter === star ? null : star)}
+                    className={`flex items-center gap-2 w-full hover:opacity-80 transition-opacity ${filter === star ? 'opacity-100' : ''}`}
+                  >
+                    <span className="text-xs text-muted w-3">{star}</span>
+                    <span className="text-yellow-400 text-xs">★</span>
+                    <div className="flex-1 progress-bar h-2">
+                      <div className="progress-fill h-full" style={{ width: `${pct}%` }} />
+                    </div>
+                    <span className="text-xs text-muted w-5">{count}</span>
+                  </button>
+                );
+              })}
+            </div>
+            {filter && (
+              <button
+                onClick={() => setFilter(null)}
+                className="mt-3 w-full text-center text-xs text-accent hover:underline font-semibold"
+              >
+                Clear filter
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Review content area */}
+        <div>
 
       {/* Submit form */}
       {showForm && !submitted && (
@@ -172,11 +185,14 @@ export function ReviewSection({
 
       {/* Review list */}
       {displayed.length === 0 ? (
-        <p className="text-muted text-sm">
-          {filter ? `No ${filter}-star reviews yet.` : "No reviews yet. Be the first!"}
-        </p>
+        <div className="flex flex-col items-center justify-center py-12 text-center">
+          <div className="text-4xl mb-3">📝</div>
+          <p className="text-muted text-sm font-medium">
+            {filter ? `No ${filter}-star reviews yet.` : "No reviews yet. Be the first to share your experience!"}
+          </p>
+        </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-4 sm:grid-cols-2">
           {displayed.map((row) => (
             <div key={row.review.id} className="card-sm space-y-2">
               <div className="flex items-start justify-between">
@@ -222,6 +238,8 @@ export function ReviewSection({
           ))}
         </div>
       )}
+        </div>
+      </div>
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { getCoverImage } from "@/lib/utils";
 import Image from "next/image";
 import Link from "next/link";
 import { ProductFormClient } from "@/components/admin/ProductFormClient";
+import { ProductActionsClient } from "@/components/admin/ProductActionsClient";
 
 export default async function AdminProductsPage() {
   const [products, categories] = await Promise.all([
@@ -124,21 +125,7 @@ export default async function AdminProductsPage() {
                         </span>
                       </td>
                       <td>
-                        <div className="flex gap-2">
-                          <Link
-                            href={`/products/${p.slug}`}
-                            target="_blank"
-                            className="text-xs px-2 py-1 rounded-lg border border-border hover:border-accent text-muted hover:text-accent transition-colors"
-                          >
-                            👁️
-                          </Link>
-                          <button className="text-xs px-2.5 py-1 rounded-lg border border-border hover:border-accent text-text hover:text-accent transition-colors">
-                            ✏️ Edit
-                          </button>
-                          <button className="text-xs px-2 py-1 rounded-lg border border-red-100 bg-red-50 text-red-400 hover:bg-red-100 transition-colors">
-                            🗑️
-                          </button>
-                        </div>
+                        <ProductActionsClient product={p} categories={categories} />
                       </td>
                     </tr>
                   );

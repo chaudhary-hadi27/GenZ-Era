@@ -6,6 +6,9 @@ import { db } from "@/lib/db";
 import { coupons } from "@/lib/db/schema";
 import { eq, desc } from "drizzle-orm";
 import { z } from "zod";
+import { revalidatePath } from "next/cache";
+
+export const dynamic = "force-dynamic";
 
 // POST /api/coupons/validate — public endpoint
 export async function POST(req: NextRequest) {
@@ -96,10 +99,11 @@ export async function PUT(req: NextRequest) {
       expiresAt: parsed.expiresAt ? new Date(parsed.expiresAt) : null,
     }).returning();
 
+    revalidatePath("/", "layout");
     return NextResponse.json({ coupon }, { status: 201 });
   } catch (e) {
     if (e instanceof z.ZodError) {
-      return NextResponse.json({ error: e.errors }, { status: 400 });
+      return NextResponse.json({ error: (e as z.ZodError<any>).issues }, { status: 400 });
     }
     console.error(e);
     return NextResponse.json({ error: "Failed to create coupon" }, { status: 500 });

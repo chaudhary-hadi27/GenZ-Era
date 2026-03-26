@@ -6,6 +6,7 @@ import { ProductFilters } from "@/components/public/ProductFilters";
 export const metadata: Metadata = { title: "All Products" };
 
 interface SearchParams {
+  [key: string]: string | string[] | undefined;
   categoryId?: string;
   search?: string;
   minPrice?: string;
@@ -39,35 +40,31 @@ export default async function ProductsPage({
 
   return (
     <div className="container-pad py-8">
-      <div className="mb-6">
-        <h1 className="font-display font-bold text-2xl text-brand">
-          {sp.search ? `Search: "${sp.search}"` : sp.categoryId ? "Category Products" : "All Products"}
-        </h1>
-        <p className="text-muted text-sm mt-1">{products.length} products found</p>
+      <div className="mb-6 flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div>
+          <h1 className="font-display font-bold text-2xl text-brand">
+            {sp.search ? `Search: "${sp.search}"` : sp.categoryId ? "Category Products" : "All Products"}
+          </h1>
+          <p className="text-muted text-sm mt-1">{products.length} products found</p>
+        </div>
       </div>
 
-      <div className="flex flex-col lg:flex-row gap-8">
-        {/* Filters sidebar */}
-        <aside className="lg:w-56 shrink-0">
-          <ProductFilters categories={categories} currentSearch={sp} />
-        </aside>
+      <ProductFilters categories={categories} currentSearch={sp as Record<string, string | undefined>} />
 
-        {/* Products grid */}
-        <div className="flex-1">
-          {products.length === 0 ? (
-            <div className="text-center py-20">
-              <div className="text-5xl mb-4">🔍</div>
-              <p className="font-semibold text-text mb-1">No products found</p>
-              <p className="text-sm text-muted">Try adjusting your filters or search terms</p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4">
-              {products.map((p, i) => (
-                <ProductCard key={p.id} product={p} priority={i < 4} />
-              ))}
-            </div>
-          )}
-        </div>
+      <div className="mt-4">
+        {products.length === 0 ? (
+          <div className="text-center py-20">
+            <div className="text-5xl mb-4">🔍</div>
+            <p className="font-semibold text-text mb-1">No products found</p>
+            <p className="text-sm text-muted">Try adjusting your filters or search terms</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+            {products.map((p, i) => (
+              <ProductCard key={p.id} product={p} priority={i < 4} />
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

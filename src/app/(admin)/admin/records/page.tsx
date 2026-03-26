@@ -1,16 +1,27 @@
 import { getRevenueStats, getAdminOrders } from "@/lib/db/queries";
 import { formatPrice, formatDate } from "@/lib/utils";
 import { ManualOrderClient } from "@/components/admin/ManualOrderClient";
+import { RecordsControls, ExportPDFButton } from "@/components/admin/RecordsControls";
+import { AdminOrderStatusUpdate } from "@/components/admin/AdminOrderStatusUpdate";
+import { OrderDeleteButton } from "@/components/admin/OrderDeleteButton";
 import { db } from "@/lib/db";
 import { products } from "@/lib/db/schema";
 import { eq, desc } from "drizzle-orm";
 
 export const revalidate = 0; // always fresh for records
 
-export default async function AdminRecordsPage() {
+export default async function AdminRecordsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ status?: string; search?: string }>;
+}) {
+  const params = await searchParams;
+  const status = params?.status;
+  const search = params?.search;
+
   const [revenue, ordersResult, topProducts] = await Promise.all([
     getRevenueStats(),
-    getAdminOrders({ limit: 30 }),
+    getAdminOrders({ limit: 30, status, search }),
     db.select({
       id: products.id,
       name: products.name,
@@ -23,16 +34,6 @@ export default async function AdminRecordsPage() {
       .limit(5),
   ]);
 
-  const statusColors: Record<string, string> = {
-    pending: "pill-pending",
-    confirmed: "pill-confirmed",
-    processing: "pill-processing",
-    shipped: "pill-shipped",
-    delivered: "pill-delivered",
-    cancelled: "pill-cancelled",
-    refunded: "pill-cancelled",
-  };
-
   return (
     <div className="p-8 space-y-8">
       {/* Header */}
@@ -42,7 +43,7 @@ export default async function AdminRecordsPage() {
           <p className="text-muted text-sm mt-1">Every order, customer, and sale tracked here</p>
         </div>
         <div className="flex gap-2">
-          <button className="btn-secondary text-sm px-4 py-2">📊 Export PDF</button>
+          <ExportPDFButton />
           <ManualOrderClient />
         </div>
       </div>
@@ -99,9 +100,9 @@ export default async function AdminRecordsPage() {
             </div>
             <div className="space-y-3">
               {[
-                topProducts[0]?.totalSales < 5
-                  ? `📦 "${topProducts[0]?.name}" has low sales. Try adding a flash deal or lowering the price slightly.`
-                  : `🔥 "${topProducts[0]?.name}" is your best seller — make sure stock is always replenished.`,
+                (topProducts[0]?.totalSales ?? 0) < 5
+                  ? `📦 "${topProducts[0]?.name ?? "Top Product"}" has low sales. Try adding a flash deal or lowering the price slightly.`
+                  : `🔥 "${topProducts[0]?.name ?? "Top Product"}" is your best seller — make sure stock is always replenished.`,
                 revenue.week.count < 10
                   ? "📣 Sales are slow this week. Consider activating a coupon code or running a social media promotion."
                   : "📈 Great week! Your conversion rate is healthy. Keep promoting your top-viewed products.",
@@ -121,17 +122,7 @@ export default async function AdminRecordsPage() {
       <div className="card p-0 overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-border">
           <h2 className="font-bold text-base text-brand">All Orders</h2>
-          <div className="flex gap-2 flex-wrap">
-            <select className="select w-auto py-2 text-sm px-3">
-              <option value="">All Status</option>
-              <option value="pending">Pending</option>
-              <option value="processing">Processing</option>
-              <option value="shipped">Shipped</option>
-              <option value="delivered">Delivered</option>
-              <option value="cancelled">Cancelled</option>
-            </select>
-            <input className="input py-2 text-sm w-56" placeholder="🔍 Search by name or order #…" />
-          </div>
+          <RecordsControls />
         </div>
         <div className="overflow-x-auto">
           <table className="data-table">
@@ -145,12 +136,13 @@ export default async function AdminRecordsPage() {
                 <th>Source</th>
                 <th>Status</th>
                 <th>Date</th>
+                <th className="text-right">Action</th>
               </tr>
             </thead>
             <tbody>
               {ordersResult.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="text-center py-12 text-muted">
+                  <td colSpan={9} className="text-center py-12 text-muted">
                     No orders yet. They&apos;ll appear here as customers check out.
                   </td>
                 </tr>
@@ -164,23 +156,28 @@ export default async function AdminRecordsPage() {
                           {order.orderNumber}
                         </span>
                       </td>
-                      <td>
-                        <div className="font-semibold text-sm">{addr.name}</div>
-                        <div className="text-xs text-muted">{addr.city}</div>
-                        {user?.email && <div className="text-xs text-muted">{user.email}</div>}
+                      <td className="text-sm font-medium text-text">
+                        {order.shippingAddress?.name || "N/A"}
                       </td>
-                      <td className="text-sm text-muted">—</td>
-                      <td className="font-bold text-sm">{formatPrice(order.totalInPaisa)}</td>
+                      <td className="text-sm text-muted">
+                        {(order as any).items?.length || 0} items
+                      </td>
+                      <td className="text-sm font-bold text-text">{formatPrice(order.totalInPaisa)}</td>
                       <td className="text-sm capitalize text-muted">{order.paymentMethod.replace("_", " ")}</td>
                       <td>
                         <span className="text-xs capitalize text-muted">{order.source}</span>
                       </td>
                       <td>
-                        <span className={statusColors[order.status] ?? "pill-pending"}>
-                          {order.status}
-                        </span>
+                        <AdminOrderStatusUpdate
+                          orderId={order.id}
+                          currentStatus={order.status}
+                          currentTracking={order.trackingNumber}
+                        />
                       </td>
                       <td className="text-xs text-muted">{formatDate(order.createdAt)}</td>
+                      <td className="text-right">
+                        <OrderDeleteButton orderId={order.id} />
+                      </td>
                     </tr>
                   );
                 })

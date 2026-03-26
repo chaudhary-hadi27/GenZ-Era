@@ -83,7 +83,7 @@ export function PWAInstallPopup({ delaySeconds, brandName }: PWAPopupProps) {
 
   return (
     <div
-      className="fixed bottom-20 right-4 z-50 w-[320px] bg-white rounded-2xl shadow-2xl border border-border animate-slide-up"
+      className="fixed bottom-20 left-4 right-4 z-50 sm:left-auto sm:w-[320px] bg-white rounded-2xl shadow-2xl border border-border animate-slide-up"
       style={{ boxShadow: "0 20px 60px rgba(0,0,0,0.15)" }}
     >
       {installed ? (
