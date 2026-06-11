@@ -58,9 +58,9 @@ export function Footer({ settings }: FooterProps) {
 
   return (
     <footer className="bg-surface text-muted border-t border-border pb-14 lg:pb-0">
-      <div className="container-pad py-12">
+      <div className="container-pad py-8 sm:py-12">
         {/* Main grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10 mb-10">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-10 mb-10">
 
           {/* Brand column */}
           <div>

@@ -15,6 +15,7 @@ export function PWAInstallPopup({ delaySeconds, brandName }: PWAPopupProps) {
   const [installed, setInstalled] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
   const [showIOSInstructions, setShowIOSInstructions] = useState(false);
+  const [showOtherInstructions, setShowOtherInstructions] = useState(false);
 
   useEffect(() => {
     // Check if already installed or dismissed recently
@@ -63,7 +64,7 @@ export function PWAInstallPopup({ delaySeconds, brandName }: PWAPopupProps) {
       }
     } else {
       // Fallback for browsers without prompt support
-      setShowIOSInstructions(true);
+      setShowOtherInstructions(true);
     }
     deferredPrompt.current = null;
   }
@@ -83,7 +84,7 @@ export function PWAInstallPopup({ delaySeconds, brandName }: PWAPopupProps) {
 
   return (
     <div
-      className="fixed bottom-20 left-4 right-4 z-50 sm:left-auto sm:w-[320px] bg-white rounded-2xl shadow-2xl border border-border animate-slide-up"
+      className="fixed bottom-20 left-4 right-4 z-50 sm:left-auto sm:w-[320px] bg-surface rounded-2xl shadow-2xl border border-border animate-slide-up"
       style={{ boxShadow: "0 20px 60px rgba(0,0,0,0.15)" }}
     >
       {installed ? (
@@ -112,6 +113,33 @@ export function PWAInstallPopup({ delaySeconds, brandName }: PWAPopupProps) {
             <li className="flex gap-2">
               <span className="font-bold text-accent">3.</span>
               Tap <strong>"Add"</strong> — done! Your gifts will appear.
+            </li>
+          </ol>
+          <button
+            onClick={handleDismiss}
+            className="mt-4 w-full py-2.5 bg-surface border border-border rounded-xl text-sm font-semibold text-muted"
+          >
+            Got it
+          </button>
+        </div>
+      ) : showOtherInstructions ? (
+        <div className="p-5">
+          <div className="flex justify-between items-start mb-3">
+            <p className="font-bold text-brand text-sm">How to Install App</p>
+            <button onClick={handleDismiss} className="text-muted text-lg ml-2">✕</button>
+          </div>
+          <ol className="text-xs text-muted space-y-2">
+            <li className="flex gap-2">
+              <span className="font-bold text-accent">1.</span>
+              Tap your browser's <strong>Menu</strong> button (⋮)
+            </li>
+            <li className="flex gap-2">
+              <span className="font-bold text-accent">2.</span>
+              Select <strong>"Install App"</strong> or <strong>"Add to Home Screen"</strong>
+            </li>
+            <li className="flex gap-2">
+              <span className="font-bold text-accent">3.</span>
+              Confirm to install and claim your gifts!
             </li>
           </ol>
           <button

@@ -221,6 +221,14 @@
     outline: 2px solid var(--accent);
     outline-offset: 3px;
   }
+
+  /* Global Contrast Rules */
+  .bg-brand {
+    color: var(--text-on-primary) !important;
+  }
+  .bg-accent {
+    color: var(--text-on-accent) !important;
+  }
 }
 
 /* ─── SCROLLBAR ─────────────────────────────────────────────────────────────── */
@@ -891,5 +899,14 @@
   .product-description strong {
     font-weight: 700;
     color: var(--text);
+  }
+}
+
+@layer utilities {
+  .bg-white {
+    color: #020617;
+  }
+  .bg-black {
+    color: #ffffff;
   }
 }

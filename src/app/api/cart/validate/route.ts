@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { products } from "@/lib/db/schema";
-import { inArray } from "drizzle-orm";
+import { inArray, and, eq, isNull } from "drizzle-orm";
 
 // POST /api/cart/validate — check which products still exist & are active
 export async function POST(req: NextRequest) {
@@ -14,7 +14,13 @@ export async function POST(req: NextRequest) {
     const existing = await db
       .select({ id: products.id })
       .from(products)
-      .where(inArray(products.id, productIds));
+      .where(
+        and(
+          inArray(products.id, productIds),
+          eq(products.isActive, true),
+          isNull(products.deletedAt)
+        )
+      );
 
     const validIds = existing.map((p) => p.id);
     return NextResponse.json({ validIds });

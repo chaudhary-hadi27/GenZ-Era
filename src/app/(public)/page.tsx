@@ -50,8 +50,8 @@ export default async function HomePage() {
   return (
     <>
       {/* ── HERO ────────────────────────────────────────────────────────── */}
-      <section className="relative min-h-[580px] flex items-center overflow-hidden" style={{ backgroundColor: settings.primaryColor }}>
-        {/* Background media */}
+      <section className="relative min-h-[580px] flex items-center overflow-hidden" style={{ backgroundColor: settings.heroMediaUrl ? "transparent" : settings.primaryColor }}>
+        {/* Background Video */}
         {settings.heroType === "video" && settings.heroMediaUrl ? (
           <video
             src={settings.heroMediaUrl}
@@ -59,25 +59,47 @@ export default async function HomePage() {
             muted
             loop
             playsInline
-            className="absolute inset-0 w-full h-full object-cover opacity-30"
-          />
-        ) : settings.heroMediaUrl ? (
-          <Image
-            src={settings.heroMediaUrl}
-            alt="Hero"
-            fill
-            priority
-            className="object-cover opacity-30"
-            sizes="100vw"
+            className="absolute inset-0 w-full h-full object-cover"
+            style={{ 
+              filter: `blur(${(settings.heroProductConfig?.blur as number) || 0}px)`
+            }}
           />
         ) : null}
 
+        {/* Background Image (if heroType === 'image') */}
+        {settings.heroType === "image" && settings.heroMediaUrl && (
+          <div className="absolute inset-0 overflow-hidden w-full h-full pointer-events-none">
+            <Image
+              src={settings.heroMediaUrl}
+              alt="Hero Showcase"
+              fill
+              priority
+              className="object-cover"
+              style={{
+                objectPosition: `calc(50% + ${(settings.heroProductConfig?.x || 0) / 2}%) calc(50% + ${(settings.heroProductConfig?.y || 0) / 2}%)`,
+                transform: `scale(${settings.heroProductConfig?.scale || 1})`,
+                filter: `blur(${(settings.heroProductConfig?.blur as number) || 0}px)`
+              }}
+              sizes="100vw"
+            />
+          </div>
+        )}
+
         {/* Gradient overlays for depth */}
-        <div className="absolute inset-0" style={{ background: `linear-gradient(to right, ${settings.primaryColor}, ${settings.primaryColor}ee, ${settings.primaryColor}66)` }} />
-        <div
-          className="absolute top-0 right-0 w-[500px] h-[500px] rounded-full opacity-20 blur-3xl"
-          style={{ background: `radial-gradient(circle, ${settings.accentColor}, transparent)` }}
-        />
+        {!settings.heroMediaUrl && (
+          <>
+            <div className="absolute inset-0" style={{ background: `linear-gradient(to right, ${settings.primaryColor}, ${settings.primaryColor}ee, ${settings.primaryColor}66)` }} />
+            <div
+              className="absolute top-0 right-0 w-[500px] h-[500px] rounded-full opacity-20 blur-3xl"
+              style={{ background: `radial-gradient(circle, ${settings.accentColor}, transparent)` }}
+            />
+          </>
+        )}
+        
+        {/* Subtle overlay ensures text readability even with 0 blur bright images */}
+        {settings.heroMediaUrl && (
+           <div className="absolute inset-0 bg-black/10 pointer-events-none" />
+        )}
 
         <div className="container-pad relative z-10 py-16 lg:py-24">
           <div className="max-w-2xl">
@@ -86,18 +108,18 @@ export default async function HomePage() {
             <h1 className="font-display font-black text-3xl sm:text-5xl lg:text-7xl text-white leading-[1.1] mb-5 tracking-tight drop-shadow-lg">
               {settings.heroTitle || (
                 <>
-                  Stop Settling. <br />
-                  Get <span className="text-transparent bg-clip-text" style={{ backgroundImage: `linear-gradient(45deg, ${settings.accentColor}, #ff8a00)` }}>Premium</span> Gear.
+                  Elevate Your <br />
+                  <span className="text-transparent bg-clip-text" style={{ backgroundImage: `linear-gradient(45deg, ${settings.accentColor}, #ff8a00)` }}>Status.</span>
                 </>
               )}
             </h1>
 
             <p className="text-white/80 text-base sm:text-xl mb-8 leading-relaxed max-w-xl font-medium drop-shadow-md">
               {settings.heroSubtitle ||
-                "High-quality products, blazing fast delivery, and a community that actually cares. Welcome to your new favorite store."}
+                "Experience uncompromising luxury. Premium products, seamless delivery, and unapologetic exclusivity."}
             </p>
 
-            <div className="flex flex-col sm:flex-row sm:items-center gap-4 mb-10">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-4 mb-10 relative z-20">
               <Link
                 href="/products"
                 className="inline-flex items-center gap-2 px-8 py-4 rounded-xl font-extrabold text-white text-lg transition-all hover:-translate-y-1 hover:scale-105 active:scale-95 justify-center sm:justify-start text-center"
@@ -109,6 +131,23 @@ export default async function HomePage() {
                 {settings.heroCtaText ?? "Shop Collection"} →
               </Link>
             </div>
+            
+            {/* Trust Avatars in Hero */}
+            {settings.trustAvatars && settings.trustAvatars.length > 0 && (
+              <div className="flex items-center gap-3 mb-10 relative z-20">
+                <div className="flex -space-x-3">
+                  {settings.trustAvatars.map((av, idx) => (
+                    <div key={idx} className="relative w-10 h-10 rounded-full border-2 border-[#111] overflow-hidden bg-white/10 shadow-lg">
+                      <Image src={av.url} alt="Trusted User" fill className="object-cover" />
+                    </div>
+                  ))}
+                </div>
+                <div className="flex flex-col">
+                  <div className="flex text-[#ffb800] text-sm tracking-tighter">★★★★★</div>
+                  <span className="text-white/80 text-xs font-bold leading-tight">Join {settings.trustAvatars.length * 500}+<br/>Happy Customers</span>
+                </div>
+              </div>
+            )}
             
             {/* Animated Testimonial Carousel Mini */}
             <div className="bg-white/5 border border-white/10 rounded-2xl p-4 backdrop-blur-md max-w-md">
@@ -253,22 +292,27 @@ export default async function HomePage() {
       )}
 
       {/* ── MARKETING MODULES ────────────────────────────────────────────── */}
-      <MarketingModules modules={settings.marketingModules as any[]} />
+      <MarketingModules 
+        modules={settings.marketingModules as any[]} 
+        brandName={settings.name} 
+        whatsappGroupLink={settings.whatsappGroupLink}
+        whatsappCommunityLink={settings.whatsappCommunityLink}
+      />
 
       {/* ── SURVEY ──────────────────────────────────────────────────────── */}
       <section
-        className="py-16 bg-[#f1f5f9] border-t border-brand/5 relative overflow-hidden"
+        className="py-4 md:py-8 bg-[#f1f5f9] border-t border-brand/5 relative overflow-hidden"
       >
         <div className="absolute top-0 left-1/4 w-96 h-96 bg-brand/5 rounded-full blur-3xl -ml-48 -mt-48" />
         
         <div className="container-pad max-w-2xl text-center relative z-10">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-card-bg rounded-2xl shadow-sm border border-border mb-6 text-2xl">
+          <div className="inline-flex items-center justify-center w-8 h-8 md:w-10 md:h-10 bg-card-bg rounded-xl shadow-sm border border-border mb-2.5 md:mb-3 text-sm md:text-lg">
             💬
           </div>
-          <h2 className="font-display font-black text-3xl sm:text-4xl text-brand mb-4">
+          <h2 className="font-display font-black text-lg sm:text-2xl text-brand mb-1.5 md:mb-2">
             Help Us Serve You Better
           </h2>
-          <p className="text-muted mb-10 text-lg font-medium leading-relaxed">
+          <p className="text-muted mb-4 md:mb-6 text-xs md:text-sm font-medium leading-relaxed">
             Takes 30 seconds. Your feedback shapes our next exclusive collection.
           </p>
           <div className="bg-card-bg p-2 rounded-3xl shadow-xl shadow-brand/5 border border-border">

@@ -299,7 +299,7 @@ export function ProductFormClient({
                 </div>
 
                 {managingCats && (
-                  <div className="absolute top-full left-0 right-0 mt-2 p-4 bg-white border border-border rounded-2xl shadow-xl z-50 animate-scale-in">
+                  <div className="absolute top-full left-0 right-0 mt-2 p-4 bg-surface border border-border rounded-2xl shadow-xl z-50 animate-scale-in">
                     <h4 className="font-bold text-xs text-brand mb-3 uppercase tracking-wider">Manage Categories</h4>
                     <div className="space-y-3">
                       <div className="flex gap-2">
@@ -402,7 +402,7 @@ export function ProductFormClient({
                         <Image src={img.url} alt="Product Image" fill className="object-cover" />
                         <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-center items-center gap-2">
                            {!img.isCover && (
-                              <button type="button" onClick={() => setCoverImage(idx)} className="text-[10px] bg-white text-black px-2 py-1 rounded">Make Cover</button>
+                              <button type="button" onClick={() => setCoverImage(idx)} className="text-[10px] bg-surface text-black px-2 py-1 rounded">Make Cover</button>
                            )}
                            <button type="button" onClick={() => removeImage(idx)} className="text-[10px] bg-red-500 text-white px-2 py-1 rounded">Remove</button>
                         </div>
@@ -431,7 +431,7 @@ export function ProductFormClient({
                   className="w-full px-3 py-2 rounded-lg border border-border text-xs outline-none focus:border-accent"
                 />
                 {searchResults.length > 0 && (
-                  <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-border rounded-lg shadow-lg z-50 overflow-hidden">
+                  <div className="absolute top-full left-0 right-0 mt-1 bg-surface border border-border rounded-lg shadow-lg z-50 overflow-hidden">
                     {searchResults.map((p) => (
                       <button
                         key={p.id}
@@ -453,7 +453,7 @@ export function ProductFormClient({
               {relatedProds.length > 0 && (
                 <div className="flex flex-wrap gap-2 mt-2">
                   {relatedProds.map((p) => (
-                    <div key={p.id} className="flex items-center gap-2 px-2 py-1 bg-white border border-border rounded-lg text-[10px] font-semibold">
+                    <div key={p.id} className="flex items-center gap-2 px-2 py-1 bg-surface border border-border rounded-lg text-[10px] font-semibold">
                       <span className="truncate max-w-[120px]">{p.name}</span>
                       <button type="button" onClick={() => removeRelated(p.id)} className="text-red-500 hover:text-red-700">✕</button>
                     </div>

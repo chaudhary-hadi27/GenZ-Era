@@ -26,7 +26,7 @@ export function ProductCard({ product, dealPrice, priority = false }: ProductCar
   const isOutOfStock = product.stock <= 0;
 
   return (
-    <article className="product-card bg-white rounded-2xl border border-border overflow-hidden group">
+    <article className="product-card bg-surface rounded-2xl border border-border overflow-hidden group">
       {/* Image */}
       <Link href={`/products/${product.slug}`} className="block relative">
         <div className="relative aspect-square bg-surface overflow-hidden">

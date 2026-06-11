@@ -2,9 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { surveyResponses, users } from "@/lib/db/schema";
+import { surveyResponses, users, contactMessages, orders } from "@/lib/db/schema";
 import { addCoins } from "@/lib/db/queries";
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 
 // GET /api/survey — admin: list all survey responses
 export async function GET() {
@@ -36,7 +36,44 @@ export async function GET() {
     }
   }
 
-  return NextResponse.json({ responses, selectionCounts, total: responses.length });
+  // Fetch Contact Messages
+  const messages = await db
+    .select()
+    .from(contactMessages)
+    .orderBy(desc(contactMessages.createdAt))
+    .limit(50);
+
+  // Match order counts by email
+  const allUsers = await db.select({ id: users.id, email: users.email }).from(users);
+  const usersMap = new Map(allUsers.map((u) => [u.id, u.email]));
+  
+  const orderCountsById = await db
+    .select({ userId: orders.userId, count: sql<number>`count(*)::int` })
+    .from(orders)
+    .where(sql`${orders.userId} IS NOT NULL`)
+    .groupBy(orders.userId);
+
+  const orderCountsByEmail: Record<string, number> = {};
+  for (const oc of orderCountsById) {
+    if (oc.userId) {
+      const email = usersMap.get(oc.userId);
+      if (email) {
+        orderCountsByEmail[email] = (orderCountsByEmail[email] || 0) + oc.count;
+      }
+    }
+  }
+
+  const enrichedMessages = messages.map(msg => ({
+    ...msg,
+    userOrderCount: orderCountsByEmail[msg.email] || 0
+  }));
+
+  return NextResponse.json({ 
+    responses, 
+    selectionCounts, 
+    total: responses.length,
+    contactMessages: enrichedMessages
+  });
 }
 
 // POST /api/survey — submit a survey response (public)

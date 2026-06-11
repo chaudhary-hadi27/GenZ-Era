@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/Button";
 import { Input, Textarea } from "@/components/ui/Input";
 
@@ -8,6 +8,16 @@ export default function ContactPage() {
   const [form, setForm] = useState({ name: "", email: "", subject: "", message: "" });
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [errorMsg, setErrorMsg] = useState("");
+  const [whatsappNumber, setWhatsappNumber] = useState("");
+
+  useEffect(() => {
+    fetch("/api/settings")
+      .then((r) => r.json())
+      .then((d) => {
+        if (d.whatsappNumber) setWhatsappNumber(d.whatsappNumber);
+      })
+      .catch(() => {});
+  }, []);
 
   function set(k: string, v: string) {
     setForm((p) => ({ ...p, [k]: v }));
@@ -41,22 +51,42 @@ export default function ContactPage() {
   }
 
   return (
-    <div className="container-pad py-16 max-w-2xl mx-auto">
-      <div className="text-center mb-10">
-        <h1 className="font-display font-bold text-3xl text-brand mb-2">Get in Touch</h1>
-        <p className="text-muted">We&apos;re here to help. Send us a message and we&apos;ll respond within 24 hours.</p>
+    <div className="container-pad py-12 md:py-16 max-w-2xl mx-auto">
+      <div className="text-center mb-8">
+        <h1 className="font-display font-bold text-2xl md:text-3xl text-brand mb-2">Get in Touch</h1>
+        <p className="text-muted text-sm">We&apos;re here to help. Send us a message and we&apos;ll respond within 24 hours.</p>
+      </div>
+
+      {/* Quick contact options */}
+      <div className="flex flex-wrap justify-center gap-3 mb-8">
+        {whatsappNumber && (
+          <a 
+            href={`https://wa.me/${whatsappNumber}`} 
+            target="_blank" 
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 px-5 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-bold rounded-xl transition-all hover:-translate-y-0.5 shadow-md"
+          >
+            💬 WhatsApp
+          </a>
+        )}
+        <a 
+          href="mailto:support@shopos.pk" 
+          className="inline-flex items-center gap-2 px-5 py-2.5 bg-brand hover:bg-brand/90 text-white text-sm font-bold rounded-xl transition-all hover:-translate-y-0.5 shadow-md"
+        >
+          📧 Email Us
+        </a>
       </div>
 
       {status === "sent" ? (
-        <div className="card text-center py-12">
-          <div className="text-5xl mb-4">✅</div>
-          <h2 className="font-bold text-xl text-brand mb-2">Message Sent!</h2>
-          <p className="text-muted">We&apos;ll get back to you within 24 hours.</p>
+        <div className="card text-center py-10">
+          <div className="text-4xl mb-3">✅</div>
+          <h2 className="font-bold text-lg text-brand mb-1">Message Sent!</h2>
+          <p className="text-muted text-sm">We&apos;ll get back to you within 24 hours.</p>
         </div>
       ) : (
         <div className="card">
           <form onSubmit={submit} className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Input label="Your Name *" value={form.name} onChange={(e) => set("name", e.target.value)} placeholder="Ahmed Khan" required />
               <Input label="Email *" type="email" value={form.email} onChange={(e) => set("email", e.target.value)} placeholder="you@email.com" required />
             </div>
@@ -73,20 +103,6 @@ export default function ContactPage() {
               {status === "sending" ? "Sending…" : "Send Message 📨"}
             </Button>
           </form>
-
-          <div className="mt-6 pt-6 border-t border-border grid grid-cols-3 gap-4 text-center">
-            {[
-              { icon: "💬", label: "WhatsApp", sub: "Fastest response" },
-              { icon: "📧", label: "Email", sub: "Within 24 hours" },
-              { icon: "🕐", label: "Hours", sub: "9am – 9pm PKT" },
-            ].map((c) => (
-              <div key={c.label}>
-                <div className="text-2xl mb-1">{c.icon}</div>
-                <div className="text-sm font-semibold text-text">{c.label}</div>
-                <div className="text-xs text-muted">{c.sub}</div>
-              </div>
-            ))}
-          </div>
         </div>
       )}
     </div>

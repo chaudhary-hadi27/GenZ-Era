@@ -7,6 +7,7 @@ import { useCartStore } from "@/store/cartStore";
 import { useUIStore } from "@/store/uiStore";
 import { formatPrice } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
+import { CartTrustBoxes } from "@/components/public/CartTrustBoxes";
 
 interface CartDrawerProps {
   freeShippingThreshold: number; // paisa
@@ -74,7 +75,7 @@ export function CartDrawer({ freeShippingThreshold }: CartDrawerProps) {
       />
 
       {/* Drawer */}
-      <aside className="fixed top-0 right-0 bottom-0 z-50 w-full max-w-md bg-white shadow-2xl flex flex-col animate-slide-in-r">
+      <aside className="fixed top-0 right-0 bottom-0 z-50 w-full max-w-md bg-surface shadow-2xl flex flex-col animate-slide-in-r">
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-border shrink-0">
           <div>
@@ -93,6 +94,9 @@ export function CartDrawer({ freeShippingThreshold }: CartDrawerProps) {
 
         {/* Free Shipping Progress — psychological: loss aversion */}
         <div className="px-5 py-3 bg-surface border-b border-border shrink-0">
+          <div className="mb-2">
+            <CartTrustBoxes productIds={items.map((i) => i.productId)} />
+          </div>
           {hasFreeShipping ? (
             <p className="text-xs font-bold text-success flex items-center gap-1.5">
               🎉 You&apos;ve unlocked <strong>FREE DELIVERY</strong>!
@@ -168,6 +172,12 @@ export function CartDrawer({ freeShippingThreshold }: CartDrawerProps) {
                           .join(" · ")}
                       </p>
                     )}
+                    
+                    <div className="mt-1">
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-orange-100 text-orange-700 border border-orange-200">
+                        🔥 Selling Fast
+                      </span>
+                    </div>
 
                     <div className="flex items-center justify-between mt-2">
                       {/* Qty stepper */}
@@ -225,7 +235,7 @@ export function CartDrawer({ freeShippingThreshold }: CartDrawerProps) {
 
         {/* Footer — coupon + totals + CTA */}
         {items.length > 0 && (
-          <div className="border-t border-border px-5 py-4 space-y-3 shrink-0 bg-white">
+          <div className="border-t border-border px-5 py-4 space-y-3 shrink-0 bg-surface">
             {/* Coupon */}
             {couponCode ? (
               <div className="flex items-center justify-between bg-success/5 border border-success/20 rounded-xl px-3 py-2">
@@ -278,9 +288,9 @@ export function CartDrawer({ freeShippingThreshold }: CartDrawerProps) {
                 <span>{formatPrice(subtotal)}</span>
               </div>
               {couponDiscountPaisa > 0 && (
-                <div className="flex justify-between text-sm text-success font-semibold">
-                  <span>Discount</span>
-                  <span>− {formatPrice(couponDiscountPaisa)}</span>
+                <div className="flex justify-between text-sm text-green-700 font-bold bg-green-50 px-2 py-1.5 rounded-lg border border-green-200 -mx-2">
+                  <span>Total Savings</span>
+                  <span>{formatPrice(couponDiscountPaisa)}</span>
                 </div>
               )}
               <div className="flex justify-between text-sm text-muted">
@@ -295,6 +305,8 @@ export function CartDrawer({ freeShippingThreshold }: CartDrawerProps) {
               </div>
             </div>
 
+            {/* Removed the old Urgency trigger here since it's now inside CartTrustBoxes at the top of the cart drawer */}
+
             {/* CTA */}
             <Link
               href="/cart"
@@ -307,6 +319,19 @@ export function CartDrawer({ freeShippingThreshold }: CartDrawerProps) {
             >
               🔒 Secure Checkout
             </Link>
+
+            {/* Trust Signals */}
+            <div className="flex items-center justify-center gap-3 py-2 border-t border-border mt-3 mb-1">
+              <div className="flex items-center gap-1 text-[10px] text-muted font-medium">
+                <span className="text-sm">🔒</span> Encrypted
+              </div>
+              <div className="flex items-center gap-1 text-[10px] text-muted font-medium border-l border-border pl-3">
+                <span className="text-sm">🛡️</span> Guarantee
+              </div>
+              <div className="flex items-center gap-1 text-[10px] text-muted font-medium border-l border-border pl-3">
+                <span className="text-sm">🚚</span> Fast Delivery
+              </div>
+            </div>
 
             <button
               onClick={closeCart}

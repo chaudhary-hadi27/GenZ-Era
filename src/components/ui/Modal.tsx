@@ -49,7 +49,7 @@ export function Modal({ isOpen, onClose, title, children, size = "md" }: ModalPr
       <div
         ref={ref}
         className={cn(
-          "w-full bg-white rounded-2xl shadow-2xl animate-scale-in",
+          "w-full bg-surface rounded-2xl shadow-2xl animate-scale-in",
           "max-h-[90vh] overflow-y-auto",
           sizeClasses[size]
         )}

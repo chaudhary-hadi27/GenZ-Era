@@ -224,6 +224,8 @@ export const brandSettings = pgTable("brand_settings", {
   
   // New features
   whatsappNumber: varchar("whatsapp_number", { length: 20 }),
+  whatsappGroupLink: varchar("whatsapp_group_link", { length: 500 }), // Community/Group invite URL
+  whatsappCommunityLink: varchar("whatsapp_community_link", { length: 500 }), // Secondary group or community link
   trustAvatars: jsonb("trust_avatars")
     .notNull()
     .$type<Array<{ url: string; publicId: string }>>()
@@ -231,6 +233,12 @@ export const brandSettings = pgTable("brand_settings", {
   heroTestimonial: jsonb("hero_testimonial")
     .$type<{ text: string; author: string; rating: number }>()
     .default(sql`'{"text": "Absolutely amazing quality! Delivered within the same day. This is the only place I shop from now.", "author": "Fatima, Karachi", "rating": 5}'::jsonb`),
+  
+  // Custom interactive canvas position for the hero image (product foreground style)
+  heroProductConfig: jsonb("hero_product_config")
+    .$type<{ scale: number; x: number; y: number }>()
+    .default(sql`'{"scale": 1, "x": 0, "y": 0}'::jsonb`),
+
   
   // Manual Payment Credentials (JazzCash, EasyPaisa, SadaPay, etc.)
   paymentCredentials: jsonb("payment_credentials")
@@ -243,15 +251,61 @@ export const brandSettings = pgTable("brand_settings", {
     .notNull()
     .$type<Array<{
       id: string;
-      type: "membership" | "discount" | "early_access" | "custom";
+      type: string;
       title: string;
       subtitle: string;
       ctaText: string;
       ctaUrl: string;
       isPremium: boolean;
+      isHidden?: boolean;
+      bgColor?: string;
+      textColor?: string;
       benefits: Array<{ icon: string; title: string; desc: string }>;
     }>>()
-    .default(sql`'[]'::jsonb`),
+    .default(sql`'[
+      {
+        "id": "whatsapp-community",
+        "type": "community",
+        "title": "Join Our WhatsApp",
+        "subtitle": "Get exclusive discount codes & updates completely free.",
+        "ctaText": "Join the Group",
+        "ctaUrl": "#",
+        "isPremium": true,
+        "isHidden": false,
+        "benefits": [
+          {"icon": "💸", "title": "Discounts", "desc": "Promo codes every week"},
+          {"icon": "🔔", "title": "Updates", "desc": "Know before anyone else"}
+        ]
+      },
+      {
+        "id": "join-1-percent",
+        "type": "membership",
+        "title": "Join the 1%",
+        "subtitle": "Skip the queue. End delivery fees. Access drops before everyone else. This is not for everyone.",
+        "ctaText": "Unlock Access",
+        "ctaUrl": "/bro",
+        "isPremium": true,
+        "isHidden": false,
+        "benefits": [
+          {"icon": "🚚", "title": "Free Shipping", "desc": "No minimum order."},
+          {"icon": "✨", "title": "Special Offers", "desc": "Just for you"}
+        ]
+      },
+      {
+        "id": "shopos-blog",
+        "type": "blog",
+        "title": "{{brandName}} Blog",
+        "subtitle": "Tips, updates, and deep dives to level up your shopping game.",
+        "ctaText": "Read Latest",
+        "ctaUrl": "/blog",
+        "isPremium": false,
+        "isHidden": false,
+        "benefits": [
+          {"icon": "💡", "title": "Expert Advice", "desc": "Make smarter choices."},
+          {"icon": "📢", "title": "Product Deals", "desc": "Spotlight on offers."}
+        ]
+      }
+    ]'::jsonb`),
 
   reviewModerationEnabled: boolean("review_moderation_enabled").notNull().default(true),
   theme: varchar("theme", { length: 20 }).notNull().default("light"), // dark, light, system
@@ -501,6 +555,8 @@ export const orders = pgTable(
     source: orderSourceEnum("source").notNull().default("website"),
     paymentMethod: paymentMethodEnum("payment_method").notNull().default("cod"),
     isPaid: boolean("is_paid").notNull().default(false),
+    paymentReceiptUrl: varchar("payment_receipt_url", { length: 500 }),
+    paymentReceiptPublicId: varchar("payment_receipt_public_id", { length: 255 }),
 
     // All amounts in paisa
     subtotalInPaisa: integer("subtotal_in_paisa").notNull(),
@@ -581,6 +637,8 @@ export const reviews = pgTable(
     rating: smallint("rating").notNull(), // 1-5
     title: varchar("title", { length: 150 }),
     comment: text("comment"),
+    imageUrl: varchar("image_url", { length: 500 }),
+    imagePublicId: varchar("image_public_id", { length: 255 }),
     // Admin approves before making public
     // User sees "submitted" but doesn't know if approved or not
     isApproved: boolean("is_approved").notNull().default(false),
@@ -873,6 +931,48 @@ export const coinTransactionsRelations = relations(coinTransactions, ({ one }) =
   }),
 }));
 
+// ─── BLOG POSTS ───────────────────────────────────────────────────────────────
+// Content + SEO marketing pages
+
+export const blogPosts = pgTable(
+  "blog_posts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    title: varchar("title", { length: 200 }).notNull(),
+    slug: varchar("slug", { length: 220 }).notNull(),
+    excerpt: varchar("excerpt", { length: 500 }),
+    content: text("content"), // rich HTML content
+    
+    // Media
+    coverImageUrl: varchar("cover_image_url", { length: 500 }),
+    coverImagePublicId: varchar("cover_image_public_id", { length: 255 }),
+    
+    // Author
+    authorName: varchar("author_name", { length: 150 }).notNull().default("ShopOS Editorial"),
+    
+    // SEO
+    metaTitle: varchar("meta_title", { length: 200 }),
+    metaDescription: varchar("meta_description", { length: 320 }),
+    tags: jsonb("tags")
+      .$type<string[]>()
+      .default(sql`'[]'::jsonb`),
+      
+    // State
+    isPublished: boolean("is_published").notNull().default(false),
+    publishedAt: timestamp("published_at"),
+    
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+    updatedAt: timestamp("updated_at")
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => ({
+    slugIdx: uniqueIndex("blog_posts_slug_idx").on(t.slug),
+    publishedIdx: index("blog_posts_published_idx").on(t.isPublished, t.publishedAt),
+  })
+);
+
 // ─── TYPE EXPORTS ─────────────────────────────────────────────────────────────
 
 export type User = typeof users.$inferSelect;
@@ -892,3 +992,5 @@ export type BrandSettings = typeof brandSettings.$inferSelect;
 export type WishlistItem = typeof wishlists.$inferSelect;
 export type ContactMessage = typeof contactMessages.$inferSelect;
 export type SurveyResponse = typeof surveyResponses.$inferSelect;
+export type BlogPost = typeof blogPosts.$inferSelect;
+export type NewBlogPost = typeof blogPosts.$inferInsert;

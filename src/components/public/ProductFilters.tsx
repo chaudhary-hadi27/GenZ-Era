@@ -117,7 +117,7 @@ export function ProductFilters({ categories, currentSearch }: Props) {
       <div className="lg:hidden flex items-center justify-between py-3 border-b border-border mb-4 sticky top-[var(--header-h)] bg-surface z-20">
         <button
           onClick={() => setIsModalOpen(true)}
-          className="flex items-center gap-2 px-4 py-2 bg-white border border-border rounded-xl shadow-sm text-sm font-bold text-brand"
+          className="flex items-center gap-2 px-4 py-2 bg-surface border border-border rounded-xl shadow-sm text-sm font-bold text-brand"
         >
           <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
           Filters {hasFilters && <span className="w-2 h-2 bg-accent rounded-full" />}

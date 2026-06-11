@@ -85,3 +85,37 @@ export function shortId(len = 8): string {
     .map((b) => chars[b % chars.length])
     .join("");
 }
+
+/** 
+ * Generate a weighted random viewing count for social proof.
+ * Distribution:
+ * - 50-100: 70% (Mostly)
+ * - 101-1000: 20% (Medium)
+ * - 0-49: 10% (Rarely)
+ * Seeded by ID so same product = same base number per session.
+ */
+export function getViewingCount(id: string): number {
+  // Simple deterministic hash from string ID
+  let hash = 0;
+  for (let i = 0; i < id.length; i++) {
+    hash = (hash << 5) - hash + id.charCodeAt(i);
+    hash |= 0; // Convert to 32bit integer
+  }
+  const absHash = Math.abs(hash);
+  const rand = (absHash % 100) + 1; // 1 to 100
+
+  if (rand <= 70) {
+    // Mostly: 50 to 100
+    return (absHash % 51) + 50;
+  } else if (rand <= 90) {
+    // Medium: 101 to 1000
+    const specials = [200, 400, 800, 250, 500, 750, 350, 600];
+    if (absHash % 4 === 0) {
+      return specials[absHash % specials.length];
+    }
+    return (absHash % 900) + 101;
+  } else {
+    // Rarely: 10 to 49 (never show 0 — too suspicious)
+    return (absHash % 40) + 10;
+  }
+}

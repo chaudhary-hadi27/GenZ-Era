@@ -34,8 +34,64 @@ export default async function AdminRecordsPage({
       .limit(5),
   ]);
 
+  let aiAdvice = [
+    (topProducts[0]?.totalSales ?? 0) < 5
+      ? `📦 "${topProducts[0]?.name ?? "Top Product"}" has low sales. Try adding a flash deal or lowering the price slightly.`
+      : `🔥 "${topProducts[0]?.name ?? "Top Product"}" is your best seller — make sure stock is always replenished.`,
+    revenue.week.count < 10
+      ? "📣 Sales are slow this week. Consider activating a coupon code or running a social media promotion."
+      : "📈 Great week! Your conversion rate is healthy. Keep promoting your top-viewed products.",
+    "💡 Products with a 'compare-at price' shown sell 23% more than those without price anchoring.",
+  ];
+
+  try {
+    const groqKey = process.env.GROQ_API_KEY;
+    if (groqKey) {
+      const statsContext = `
+      Revenue Today: PKR ${revenue.today.total / 100} (${revenue.today.count} orders)
+      Revenue This Week: PKR ${revenue.week.total / 100} (${revenue.week.count} orders)
+      Revenue This Month: PKR ${revenue.month.total / 100} (${revenue.month.count} orders)
+      Top 5 Products by Sales:
+      ${topProducts.map(p => `- ${p.name}: ${p.totalSales} sold (Price: PKR ${p.priceInPaisa / 100})`).join('\n')}
+      `;
+
+      const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${groqKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: "llama-3.3-70b-versatile",
+          messages: [
+            {
+              role: "system",
+              content: "You are an expert e-commerce business advisor. Analyze the provided sales data and return exactly 3 actionable, specific business advice sentences for the store owner. Return ONLY 3 separate lines. Do not use markdown lists. Start each line with an appropriate emoji. Use Pakistani context and keep sentences short.",
+            },
+            { role: "user", content: statsContext },
+          ],
+          max_tokens: 300,
+          temperature: 0.7,
+        }),
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        const content = data.choices?.[0]?.message?.content;
+        if (content) {
+          const lines = content.split('\n').map((l: string) => l.trim().replace(/^[-*]\s*/, '')).filter(Boolean);
+          if (lines.length >= 3) {
+            aiAdvice = lines.slice(0, 3);
+          }
+        }
+      }
+    }
+  } catch (err) {
+    console.error("Groq AI Advice Error:", err);
+  }
+
   return (
-    <div className="p-8 space-y-8">
+    <div className="p-4 md:p-8 space-y-6 md:space-y-8">
       {/* Header */}
       <div className="flex items-start justify-between">
         <div>
@@ -99,15 +155,7 @@ export default async function AdminRecordsPage({
               <h2 className="font-display font-bold text-white text-base">AI Sales Advice — This Week</h2>
             </div>
             <div className="space-y-3">
-              {[
-                (topProducts[0]?.totalSales ?? 0) < 5
-                  ? `📦 "${topProducts[0]?.name ?? "Top Product"}" has low sales. Try adding a flash deal or lowering the price slightly.`
-                  : `🔥 "${topProducts[0]?.name ?? "Top Product"}" is your best seller — make sure stock is always replenished.`,
-                revenue.week.count < 10
-                  ? "📣 Sales are slow this week. Consider activating a coupon code or running a social media promotion."
-                  : "📈 Great week! Your conversion rate is healthy. Keep promoting your top-viewed products.",
-                "💡 Products with a 'compare-at price' shown sell 23% more than those without price anchoring.",
-              ].map((tip, i) => (
+              {aiAdvice.map((tip, i) => (
                 <div key={i} className="flex gap-2.5 bg-white/5 rounded-xl p-3">
                   <span className="text-white/40 text-xs font-bold w-4 shrink-0 mt-0.5">{i + 1}</span>
                   <p className="text-white/70 text-sm leading-relaxed">{tip}</p>
@@ -163,7 +211,19 @@ export default async function AdminRecordsPage({
                         {(order as any).items?.length || 0} items
                       </td>
                       <td className="text-sm font-bold text-text">{formatPrice(order.totalInPaisa)}</td>
-                      <td className="text-sm capitalize text-muted">{order.paymentMethod.replace("_", " ")}</td>
+                      <td className="text-sm capitalize text-muted">
+                        <div>{order.paymentMethod.replace("_", " ")}</div>
+                        {order.paymentReceiptUrl && (
+                          <a 
+                            href={order.paymentReceiptUrl} 
+                            target="_blank" 
+                            rel="noreferrer" 
+                            className="text-[10px] text-accent hover:underline flex items-center gap-1 mt-1 font-bold"
+                          >
+                            📎 View Receipt
+                          </a>
+                        )}
+                      </td>
                       <td>
                         <span className="text-xs capitalize text-muted">{order.source}</span>
                       </td>

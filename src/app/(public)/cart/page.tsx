@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/Button";
 import { Input, Select } from "@/components/ui/Input";
 import { formatPrice } from "@/lib/utils";
 import { ProductCarousel } from "@/components/public/ProductCarousel";
+import { LiveBuyerCounter } from "@/components/public/LiveBuyerCounter";
+import { CartTrustBoxes } from "@/components/public/CartTrustBoxes";
 
 const PROVINCES = [
   "Punjab", "Sindh", "KPK", "Balochistan",
@@ -23,6 +25,11 @@ export default function CartPage() {
   const [placing, setPlacing] = useState(false);
   const [orderNum, setOrderNum] = useState("");
   const [recommendations, setRecommendations] = useState<any[]>([]);
+  const [settings, setSettings] = useState<any>(null);
+  
+  // Receipt State
+  const [receiptFile, setReceiptFile] = useState<File | null>(null);
+  const [receiptPreview, setReceiptPreview] = useState<string | null>(null);
   
   // Coupon state
   const [couponInput, setCouponInput] = useState(couponCode || "");
@@ -33,6 +40,11 @@ export default function CartPage() {
     fetch("/api/products?limit=8&sortBy=sales")
       .then(res => res.json())
       .then(data => setRecommendations(data.products || []))
+      .catch(() => {});
+      
+    fetch("/api/settings/public")
+      .then(res => res.json())
+      .then(data => setSettings(data.settings))
       .catch(() => {});
   }, []);
 
@@ -133,6 +145,17 @@ export default function CartPage() {
     if (!addr.name || !addr.phone || !addr.address || !addr.city) return;
     setPlacing(true);
     try {
+      let receiptData = null;
+      if (['jazzcash', 'easypaisa', 'bank_transfer'].includes(payment) && receiptFile) {
+        const fd = new FormData();
+        fd.append("file", receiptFile);
+        fd.append("type", "receipt");
+        const uploadRes = await fetch("/api/upload", { method: "POST", body: fd });
+        if (uploadRes.ok) {
+          receiptData = await uploadRes.json();
+        }
+      }
+
       const res = await fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -144,6 +167,8 @@ export default function CartPage() {
           })),
           shippingAddress: addr,
           paymentMethod: payment,
+          paymentReceiptUrl: receiptData?.url || undefined,
+          paymentReceiptPublicId: receiptData?.publicId || undefined,
           couponCode: couponCode || undefined,
           useCoins: useCoins,
         }),
@@ -240,6 +265,11 @@ export default function CartPage() {
                               ))}
                             </div>
                           )}
+                          <div className="mt-1.5">
+                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-orange-100 text-orange-700 border border-orange-200">
+                              🔥 Selling Fast
+                            </span>
+                          </div>
                         </div>
                         <div className="font-display font-bold text-brand mt-2 sm:hidden">
                           {formatPrice(item.priceInPaisa)}
@@ -254,10 +284,10 @@ export default function CartPage() {
                       
                       <div className="flex items-center gap-1 border border-border rounded-xl p-1 bg-surface shrink-0 h-10">
                         <button onClick={() => updateQuantity(item.productId, item.quantity - 1, item.selectedVariants)}
-                          className="w-8 h-8 flex items-center justify-center text-muted hover:text-text hover:bg-white rounded-lg transition-all">−</button>
+                          className="w-8 h-8 flex items-center justify-center text-muted hover:text-text hover:bg-surface rounded-lg transition-all">−</button>
                         <span className="w-8 flex items-center justify-center text-sm font-bold select-none">{item.quantity}</span>
                         <button onClick={() => updateQuantity(item.productId, item.quantity + 1, item.selectedVariants)}
-                          className="w-8 h-8 flex items-center justify-center text-muted hover:text-text hover:bg-white rounded-lg transition-all">+</button>
+                          className="w-8 h-8 flex items-center justify-center text-muted hover:text-text hover:bg-surface rounded-lg transition-all">+</button>
                       </div>
 
                       <button onClick={() => removeItem(item.productId, item.selectedVariants)}
@@ -278,7 +308,7 @@ export default function CartPage() {
                       <span className="text-sm font-bold text-amber-900">Add {formatPrice(FREE_SHIPPING_THRESHOLD - subtotal)} more for <span className="text-amber-600">FREE Shipping</span></span>
                     </div>
                   </div>
-                  <div className="w-full bg-white rounded-full h-2.5 overflow-hidden border border-amber-200/50 relative shadow-inner">
+                  <div className="w-full bg-surface rounded-full h-2.5 overflow-hidden border border-amber-200/50 relative shadow-inner">
                     <div 
                       className="absolute top-0 bottom-0 left-0 bg-gradient-to-r from-amber-400 to-orange-500 transition-all duration-700 ease-in-out"
                       style={{ width: `${Math.min(100, (subtotal / FREE_SHIPPING_THRESHOLD) * 100)}%` }}
@@ -335,7 +365,11 @@ export default function CartPage() {
                   ].map((p) => (
                     <button
                       key={p.value}
-                      onClick={() => setPayment(p.value)}
+                      onClick={() => {
+                        setPayment(p.value);
+                        setReceiptFile(null);
+                        setReceiptPreview(null);
+                      }}
                       className={`flex items-start gap-3 p-4 rounded-xl border-2 text-left transition-all ${
                         payment === p.value
                           ? "border-accent bg-accent/5 ring-4 ring-accent/10"
@@ -350,6 +384,57 @@ export default function CartPage() {
                     </button>
                   ))}
                 </div>
+
+                {['jazzcash', 'easypaisa', 'bank_transfer'].includes(payment) && settings?.paymentCredentials && (
+                  <div className="mt-6 p-5 border border-border rounded-xl bg-surface/50">
+                    <h3 className="font-bold text-brand mb-2">Upload Payment Receipt</h3>
+                    <p className="text-xs text-muted mb-4">Please transfer the total amount to the account below and upload a screenshot of the successful transaction.</p>
+                    
+                    {settings.paymentCredentials.filter((c: any) => {
+                      const plat = c.platform?.toLowerCase() || "";
+                      if (payment === "jazzcash") return plat.includes("jazz");
+                      if (payment === "easypaisa") return plat.includes("easy");
+                      // For bank transfer, show anything that is not purely Jazzcash or Easypaisa
+                      if (payment === "bank_transfer") return !plat.includes("jazz") && !plat.includes("easy");
+                      return false;
+                    }).map((cred: any, idx: number) => (
+                      <div key={idx} className="bg-white p-3 rounded-lg border border-border mb-4">
+                        <div className="text-[10px] font-bold text-muted uppercase tracking-wider mb-1">{cred.platform}</div>
+                        <div className="font-black text-lg text-brand">{cred.accountNumber}</div>
+                        <div className="text-sm font-semibold text-text">{cred.accountName}</div>
+                      </div>
+                    ))}
+
+                    <div className="relative aspect-[2/1] rounded-xl border-2 border-dashed border-border/50 hover:border-accent/50 group flex flex-col items-center justify-center overflow-hidden bg-white cursor-pointer transition-colors">
+                      <input 
+                        type="file" 
+                        accept="image/*" 
+                        className="absolute inset-0 opacity-0 cursor-pointer z-10"
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          if (f) {
+                            setReceiptFile(f);
+                            setReceiptPreview(URL.createObjectURL(f));
+                          }
+                        }}
+                      />
+                      {receiptPreview ? (
+                        <div className="absolute inset-0 z-0">
+                          <img src={receiptPreview} alt="Receipt Preview" className="w-full h-full object-contain" />
+                          <div className="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                            <span className="text-white text-xs font-bold bg-black/50 px-3 py-1.5 rounded-full backdrop-blur-sm">Change Image</span>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="text-center p-4">
+                          <span className="text-3xl mb-2 block opacity-50">🧾</span>
+                          <span className="text-sm font-bold text-brand block">Click to upload screenshot</span>
+                          <span className="text-[10px] text-muted block mt-1">PNG, JPG up to 5MB</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div className="pt-6 mt-6 border-t border-border">
@@ -364,6 +449,16 @@ export default function CartPage() {
                 >
                   🔒 Place Order • {formatPrice(total)}
                 </Button>
+
+                {/* Trust Signals */}
+                <div className="flex items-center justify-center gap-4 py-3 mt-4 border border-border bg-surface/50 rounded-xl">
+                  <div className="flex items-center gap-1.5 text-[11px] text-muted font-bold">
+                    <span className="text-base">🔒</span> Secure Payment
+                  </div>
+                  <div className="flex items-center gap-1.5 text-[11px] text-muted font-bold border-l border-border pl-4">
+                    <span className="text-base">🛡️</span> Satisfaction Guarantee
+                  </div>
+                </div>
                 <p className="text-center text-xs text-muted mt-4">
                   By placing your order, you agree to our Terms of Service and Privacy Policy.
                 </p>
@@ -442,7 +537,7 @@ export default function CartPage() {
                       onClick={() => setUseCoins(!useCoins)}
                       className={`w-10 h-5 rounded-full relative transition-colors ${useCoins ? "bg-amber-500" : "bg-amber-200"}`}
                     >
-                      <div className={`absolute top-0.5 w-4 h-4 bg-white rounded-full transition-all ${useCoins ? "left-5.5" : "left-0.5"}`} />
+                      <div className={`absolute top-0.5 w-4 h-4 bg-surface rounded-full transition-all ${useCoins ? "left-5.5" : "left-0.5"}`} />
                     </button>
                   </div>
                 </div>
@@ -468,6 +563,13 @@ export default function CartPage() {
                   <span>− {formatPrice(coinDiscountVal)}</span>
                 </div>
               )}
+
+              {(couponDiscountPaisa > 0 || coinDiscountVal > 0) && (
+                <div className="flex justify-between text-sm text-green-700 font-bold bg-green-100 p-2 rounded-lg border border-green-200 -mx-2 mt-1 shadow-sm">
+                  <span>Total Savings</span>
+                  <span>{formatPrice(couponDiscountPaisa + coinDiscountVal)}</span>
+                </div>
+              )}
               
               <div className="flex justify-between text-sm text-muted">
                 <span>Delivery</span>
@@ -485,13 +587,7 @@ export default function CartPage() {
               </div>
             </div>
 
-            {/* Urgency trigger */}
-            <div className="flex items-center gap-2.5 bg-red-50 border border-red-100 rounded-xl px-3 py-2.5 mt-2">
-              <span className="inline-block w-2.5 h-2.5 bg-red-500 rounded-full animate-pulse shadow-[0_0_8px_rgba(239,68,68,0.6)] shrink-0" />
-              <span className="text-xs font-semibold text-red-700 leading-snug">
-                Items in your cart are in high demand. Checkout now to reserve them!
-              </span>
-            </div>
+            <CartTrustBoxes productIds={items.map((i) => i.productId)} />
 
             {step === "cart" && (
               <div className="hidden lg:block pt-2">

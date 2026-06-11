@@ -135,7 +135,7 @@ export default function WishlistPage() {
                   )}
                   {!inStock && (
                     <div className="absolute inset-0 bg-brand/40 flex items-center justify-center">
-                      <span className="bg-white text-brand font-bold text-xs px-3 py-1.5 rounded-xl">Out of Stock</span>
+                      <span className="bg-surface text-brand font-bold text-xs px-3 py-1.5 rounded-xl">Out of Stock</span>
                     </div>
                   )}
                 </Link>

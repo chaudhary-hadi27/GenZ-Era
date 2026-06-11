@@ -15,12 +15,12 @@ const variantClasses: Record<Variant, string> = {
   primary:
     "bg-gradient-to-r from-accent to-[#ff6b35] text-white font-bold shadow-[0_4px_20px_rgba(233,69,96,0.35)] hover:-translate-y-0.5 hover:shadow-[0_6px_28px_rgba(233,69,96,0.45)] active:translate-y-0",
   secondary:
-    "bg-white text-brand border border-border font-semibold hover:border-accent hover:text-accent",
+    "bg-surface text-brand border border-border font-semibold hover:border-accent hover:text-accent",
   ghost:
     "bg-transparent text-muted font-medium hover:bg-surface hover:text-text",
   danger:
     "bg-red-50 text-red-500 border border-red-100 font-semibold hover:bg-red-100",
-  icon: "bg-white border border-border text-text hover:border-accent hover:text-accent",
+  icon: "bg-surface border border-border text-text hover:border-accent hover:text-accent",
 };
 
 const sizeClasses: Record<Size, string> = {

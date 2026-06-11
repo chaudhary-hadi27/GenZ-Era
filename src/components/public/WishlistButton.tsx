@@ -62,7 +62,7 @@ export function WishlistButton({ productId, className = "", iconSize = "text-xl"
       className={`relative rounded-full flex items-center justify-center transition-all ${
         isWished 
           ? "bg-red-50 text-red-500 border border-red-200 hover:bg-red-100" 
-          : "bg-surface text-muted border border-border hover:bg-white hover:text-red-500 hover:border-red-200"
+          : "bg-surface text-muted border border-border hover:bg-surface hover:text-red-500 hover:border-red-200"
       } ${className} ${loading ? "opacity-50" : ""}`}
       title={isWished ? "Remove from Wishlist" : "Add to Wishlist"}
       aria-label="Toggle Wishlist"

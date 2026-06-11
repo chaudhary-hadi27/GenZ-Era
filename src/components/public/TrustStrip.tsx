@@ -15,7 +15,7 @@ interface Props {
 
 export function TrustStrip({ className, items }: Props) {
   return (
-    <section className={cn("bg-white border-b border-border relative z-20 shadow-sm overflow-hidden", className)}>
+    <section className={cn("bg-surface border-b border-border relative z-20 shadow-sm overflow-hidden", className)}>
       {/* Subtle background pattern & ghost icons */}
       <div className="absolute inset-0 opacity-[0.03] pointer-events-none select-none">
         <svg width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
@@ -39,14 +39,14 @@ export function TrustStrip({ className, items }: Props) {
         </div>
       </div>
       
-      <div className="container-pad py-5 sm:py-8 relative z-10">
-        <div className="grid grid-cols-2 lg:flex lg:justify-between items-center gap-y-8 gap-x-4 sm:gap-12">
+      <div className="container-pad py-5 sm:py-8 relative z-10 overflow-hidden">
+        <div className="flex overflow-x-auto snap-x snap-mandatory hide-scrollbar items-center gap-6 sm:gap-12 pb-2">
           {items.map((t, i) => (
-            <div key={i} className="flex flex-col sm:flex-row items-center sm:items-start text-center sm:text-left gap-3 group">
-              <div className="w-10 h-10 sm:w-12 sm:h-12 flex items-center justify-center rounded-2xl bg-accent/10 border border-accent/20 group-hover:bg-accent/20 group-hover:scale-110 transition-all duration-300 text-accent">
+            <div key={i} className="flex shrink-0 min-w-[200px] flex-col sm:flex-row items-center sm:items-start text-center sm:text-left gap-3 group snap-start">
+              <div className="w-10 h-10 sm:w-12 sm:h-12 flex items-center justify-center rounded-2xl bg-accent/10 border border-accent/20 group-hover:bg-accent/20 group-hover:scale-110 transition-all duration-300 text-accent shrink-0">
                 {t.icon}
               </div>
-              <div className="flex flex-col gap-0.5">
+              <div className="flex flex-col gap-0.5 mt-1 sm:mt-0">
                 <div className="text-[13px] sm:text-sm font-extrabold text-brand tracking-tight leading-tight">
                   {t.title}
                 </div>

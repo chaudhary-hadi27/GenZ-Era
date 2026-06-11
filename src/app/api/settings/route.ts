@@ -36,8 +36,8 @@ export async function PATCH(req: NextRequest) {
       "heroTitle", "heroSubtitle", "heroCtaText",
       "freeShippingThreshold",
       "pwaEnabled", "pwaInstallDelaySec",
-      "whatsappNumber", "trustAvatars", "heroTestimonial", "marketingModules", "paymentCredentials",
-      "theme", "reviewModerationEnabled"
+      "whatsappNumber", "whatsappGroupLink", "whatsappCommunityLink", "trustAvatars", "heroTestimonial", "marketingModules", "paymentCredentials",
+      "theme", "reviewModerationEnabled", "heroProductConfig"
     ];
 
     const filtered = Object.fromEntries(

@@ -111,7 +111,7 @@ export async function POST(req: NextRequest) {
         },
       });
     } catch (geminiError) {
-      console.warn("Gemini failed, using Groq fallback:", geminiError);
+      // Gemini failed, using Groq fallback
 
       // Groq fallback — non-streaming
       const text = await getGroqResponse(messages, productContext, brand.name);
@@ -121,9 +121,9 @@ export async function POST(req: NextRequest) {
     if (e instanceof z.ZodError) {
       return NextResponse.json({ error: (e as z.ZodError<any>).issues }, { status: 400 });
     }
-    console.error("AI advisor error:", e);
+    // API not configured or failed gracefully
     return NextResponse.json(
-      { text: "I'm having trouble right now. Please try again shortly." }
+      { text: "Salam! Main abhi desk par nahi hoon. Agar apko urgent help chahiye toh WhatsApp par message karein, ya thori der baad try karein! ☕" }
     );
   }
 }

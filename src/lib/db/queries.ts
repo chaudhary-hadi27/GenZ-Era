@@ -21,8 +21,23 @@ import {
   coinTransactions,
   users,
   relatedProducts,
+  blogPosts,
 } from "./schema";
-import { eq, desc, asc, and, gte, lte, sql, inArray, like, ilike, ne, or, isNull } from "drizzle-orm";
+import {
+  eq,
+  and,
+  desc,
+  asc,
+  like,
+  ilike,
+  or,
+  ne,
+  inArray,
+  isNull,
+  gte,
+  lte,
+  sql,
+} from "drizzle-orm";
 
 // ─── HELPERS ──────────────────────────────────────────────────────────────────
 
@@ -428,6 +443,8 @@ export async function createOrder(data: {
   discountInPaisa: number;
   totalInPaisa: number;
   paymentMethod: typeof orders.$inferInsert["paymentMethod"];
+  paymentReceiptUrl?: string;
+  paymentReceiptPublicId?: string;
   source?: typeof orders.$inferInsert["source"];
   couponId?: string;
   couponCode?: string;
@@ -445,6 +462,8 @@ export async function createOrder(data: {
       discountInPaisa: data.discountInPaisa,
       totalInPaisa: data.totalInPaisa,
       paymentMethod: data.paymentMethod,
+      paymentReceiptUrl: data.paymentReceiptUrl,
+      paymentReceiptPublicId: data.paymentReceiptPublicId,
       source: data.source ?? "website",
       couponId: data.couponId,
       couponCode: data.couponCode,
@@ -532,20 +551,18 @@ export async function cancelOrder(orderId: string, userId: string) {
     .from(orderItems)
     .where(eq(orderItems.orderId, orderId));
 
-  await db.transaction(async (tx) => {
-    // Update order status
-    await tx.update(orders).set({ status: "cancelled", updatedAt: new Date() }).where(eq(orders.id, orderId));
+  // Update order status
+  await db.update(orders).set({ status: "cancelled", updatedAt: new Date() }).where(eq(orders.id, orderId));
 
-    // Restore stock for each item
-    for (const item of items) {
-      if (item.productId) {
-        await tx.update(products).set({
-          stock: sql`${products.stock} + ${item.quantity}`,
-          totalSales: sql`${products.totalSales} - ${item.quantity}`,
-        }).where(eq(products.id, item.productId));
-      }
+  // Restore stock for each item
+  for (const item of items) {
+    if (item.productId) {
+      await db.update(products).set({
+        stock: sql`${products.stock} + ${item.quantity}`,
+        totalSales: sql`${products.totalSales} - ${item.quantity}`,
+      }).where(eq(products.id, item.productId));
     }
-  });
+  }
 
   return { success: true };
 }
@@ -684,7 +701,7 @@ export async function getApprovedReviews(productId: string) {
   return db
     .select({
       review: reviews,
-      userName: users.name,
+      userName: sql<string>`COALESCE(${users.name}, ${reviews.guestName})`,
       userImage: users.image,
     })
     .from(reviews)
@@ -734,13 +751,12 @@ export async function getUserById(id: string) {
 }
 
 export async function addCoins(userId: string, amount: number, reason: string, orderId?: string) {
-  await db.transaction(async (tx) => {
-    await tx
-      .update(users)
-      .set({ coins: sql`${users.coins} + ${amount}` })
-      .where(eq(users.id, userId));
-    await tx.insert(coinTransactions).values({ userId, amount, reason, orderId });
-  });
+  // Execute sequentially since neon-http doesn't support transactions
+  await db
+    .update(users)
+    .set({ coins: sql`${users.coins} + ${amount}` })
+    .where(eq(users.id, userId));
+  await db.insert(coinTransactions).values({ userId, amount, reason, orderId });
 }
 
 // ─── WISHLIST ─────────────────────────────────────────────────────────────────
@@ -772,5 +788,54 @@ export async function getUserWishlist(userId: string) {
     .select({ product: products })
     .from(wishlists)
     .innerJoin(products, eq(wishlists.productId, products.id))
-    .where(eq(wishlists.userId, userId));
+    .where(
+      and(
+        eq(wishlists.userId, userId),
+        eq(products.isActive, true),
+        isNull(products.deletedAt)
+      )
+    );
+}
+
+// ─── BLOG POSTS ───────────────────────────────────────────────────────────────
+
+export async function getPublishedBlogPosts(limit = 10, offset = 0) {
+  return db
+    .select()
+    .from(blogPosts)
+    .where(eq(blogPosts.isPublished, true))
+    .orderBy(desc(blogPosts.publishedAt))
+    .limit(limit)
+    .offset(offset);
+}
+
+export async function getBlogPost(slug: string) {
+  const rows = await db
+    .select()
+    .from(blogPosts)
+    .where(eq(blogPosts.slug, slug))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+export async function getAllBlogPosts() {
+  return db
+    .select()
+    .from(blogPosts)
+    .orderBy(desc(blogPosts.createdAt));
+}
+
+export async function upsertBlogPost(data: typeof blogPosts.$inferInsert & { id?: string }) {
+  if (data.id) {
+    return db
+      .update(blogPosts)
+      .set({ ...data, updatedAt: new Date() })
+      .where(eq(blogPosts.id, data.id))
+      .returning();
+  }
+  return db.insert(blogPosts).values(data).returning();
+}
+
+export async function deleteBlogPost(id: string) {
+  return db.delete(blogPosts).where(eq(blogPosts.id, id)).returning();
 }

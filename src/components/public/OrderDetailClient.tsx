@@ -112,7 +112,7 @@ export function OrderDetailClient({ order }: OrderDetailClientProps) {
         <div className="grid gap-3">
           {order.items.map((item: any, i: number) => (
             <div key={i} className="flex gap-4 p-3 bg-glass rounded-xl border border-border">
-              <div className="w-16 h-16 rounded-lg bg-white overflow-hidden border border-border shrink-0 relative">
+              <div className="w-16 h-16 rounded-lg bg-surface overflow-hidden border border-border shrink-0 relative">
                 {item.productImage ? (
                   <Image src={item.productImage} alt={item.productName} fill className="object-cover" />
                 ) : (
@@ -128,7 +128,7 @@ export function OrderDetailClient({ order }: OrderDetailClientProps) {
                 )}
                 <div className="flex items-center justify-between mt-1">
                   <p className="text-sm font-bold text-accent">{formatPrice(item.unitPriceInPaisa)}</p>
-                  <p className="text-xs font-semibold bg-white px-2 py-0.5 rounded-md border border-border">Qty: {item.quantity}</p>
+                  <p className="text-xs font-semibold bg-surface px-2 py-0.5 rounded-md border border-border">Qty: {item.quantity}</p>
                 </div>
               </div>
             </div>

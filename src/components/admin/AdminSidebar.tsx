@@ -18,55 +18,18 @@ interface NavLink {
   icon: string;
   label: string;
   badge?: string;
+  exact?: boolean;
 }
 
-interface NavSection {
-  section: string;
-  links: NavLink[];
-}
-
-const NAV: NavSection[] = [
-  {
-    section: "Analytics",
-    links: [
-      { href: "/admin/analytics", icon: "📊", label: "User Behavior", badge: "LIVE" },
-    ],
-  },
-  {
-    section: "Catalog",
-    links: [
-      { href: "/admin/products", icon: "📦", label: "Products" },
-      { href: "/admin/products?tab=categories", icon: "🗂️", label: "Categories" },
-    ],
-  },
-  {
-    section: "Marketing",
-    links: [
-      { href: "/admin/deals", icon: "🏷️", label: "Deals & Coupons" },
-    ],
-  },
-  {
-    section: "Business",
-    links: [
-      { href: "/admin/records", icon: "📈", label: "Sales Records" },
-    ],
-  },
-  {
-    section: "Customers",
-    links: [
-      { href: "/admin/users", icon: "👥", label: "Users Management" },
-      { href: "/admin/membership", icon: "💎", label: "Member Requests", badge: "NEW" },
-      { href: "/admin/reviews", icon: "⭐", label: "Reviews" },
-      { href: "/admin/feedback", icon: "💬", label: "Feedback" },
-    ],
-  },
-  {
-    section: "System",
-    links: [
-      { href: "/admin/settings", icon: "⚙️", label: "Brand Settings" },
-      { href: "/admin/trash", icon: "🗑️", label: "Danger Zone" },
-    ],
-  },
+const NAV: NavLink[] = [
+  { href: "/admin/analytics", icon: "📊", label: "Dashboard", badge: "LIVE" },
+  { href: "/admin/products", icon: "📦", label: "Products" },
+  { href: "/admin/deals", icon: "🏷️", label: "Deals & Coupons" },
+  { href: "/admin/records", icon: "📈", label: "Sales Records" },
+  { href: "/admin/customer-voice", icon: "⭐", label: "Customer Voice" },
+  { href: "/admin/users", icon: "👥", label: "People" },
+  { href: "/admin/blog", icon: "📝", label: "Blog Editor" },
+  { href: "/admin/settings", icon: "⚙️", label: "Settings" },
 ];
 
 export function AdminSidebar({ brandName, logoUrl, isOpen, onClose, userName }: SidebarProps) {
@@ -108,62 +71,63 @@ export function AdminSidebar({ brandName, logoUrl, isOpen, onClose, userName }: 
             </div>
           )}
           <div>
-            <div className="font-display font-bold text-white text-[15px]">{brandName}</div>
-            <div className="text-[10px] text-white/30 font-medium">Admin Panel</div>
+            <div className="font-display font-bold text-[15px]" style={{ color: "var(--text-on-primary)" }}>{brandName}</div>
+            <div className="text-[10px] font-medium" style={{ color: "color-mix(in srgb, var(--text-on-primary), transparent 70%)" }}>Admin Panel</div>
           </div>
         </div>
         
         {/* Close button for mobile */}
         <button
           onClick={onClose}
-          className="lg:hidden w-8 h-8 flex items-center justify-center text-white/50 hover:text-white"
+          className="lg:hidden w-8 h-8 flex items-center justify-center transition-opacity hover:opacity-100"
+          style={{ color: "color-mix(in srgb, var(--text-on-primary), transparent 50%)" }}
         >
           ✕
         </button>
       </div>
 
       {/* Nav */}
-      <nav className="flex-1 px-3 py-4 space-y-4">
-        {NAV.map((section) => (
-          <div key={section.section}>
-            <p className="text-[10px] font-bold uppercase tracking-widest opacity-25 px-2 mb-1.5">
-              {section.section}
-            </p>
-            {section.links.map((link) => {
-              const active =
-                pathname === link.href ||
-                (link.href !== "/admin" && pathname.startsWith(link.href.split("?")[0]));
-              return (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  className={cn(
-                    "flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[13.5px] font-medium transition-all duration-150 mb-0.5",
-                    active
-                      ? "bg-white/10 shadow-sm" 
-                      : "opacity-60 hover:opacity-100 hover:bg-white/5"
-                  )}
-                  style={{ color: "inherit" }}
-                >
-                  <span
-                    className={cn(
-                      "w-7 h-7 rounded-lg flex items-center justify-center text-sm shrink-0",
-                      active ? "bg-accent" : "bg-white/8"
-                    )}
-                  >
-                    {link.icon}
-                  </span>
-                  <span className="flex-1">{link.label}</span>
-                  {link.badge && (
-                    <span className="text-[9px] font-bold bg-accent text-white px-1.5 py-0.5 rounded-full">
-                      {link.badge}
-                    </span>
-                  )}
-                </Link>
-              );
-            })}
-          </div>
-        ))}
+      <nav className="flex-1 px-3 py-6 space-y-1">
+        {NAV.map((link) => {
+          const isDashboard = link.href === "/admin/analytics";
+          const active = isDashboard 
+            ? pathname === link.href 
+            : pathname.startsWith(link.href.split("?")[0]);
+            
+          return (
+            <Link
+              key={link.href}
+              href={link.href}
+              className={cn(
+                "group flex items-center gap-3 px-3 py-3 rounded-xl text-sm font-medium transition-all duration-300 relative overflow-hidden",
+                active
+                  ? "bg-white/10 shadow-sm" 
+                  : "hover:bg-white/5"
+              )}
+              style={{ 
+                color: active ? "var(--text-on-primary)" : "color-mix(in srgb, var(--text-on-primary), transparent 40%)" 
+              }}
+            >
+              {active && (
+                <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-1/2 bg-accent rounded-r-full" />
+              )}
+              <span
+                className={cn(
+                  "w-8 h-8 rounded-lg flex items-center justify-center text-lg shrink-0 transition-transform group-hover:scale-110",
+                  active ? "bg-accent/20 border border-accent/30 shadow-inner" : "bg-white/5 border border-white/10"
+                )}
+              >
+                {link.icon}
+              </span>
+              <span className="flex-1 font-semibold">{link.label}</span>
+              {link.badge && (
+                <span className="text-[9px] font-bold bg-accent text-on-accent px-2 py-0.5 rounded-full shadow-sm">
+                  {link.badge}
+                </span>
+              )}
+            </Link>
+          );
+        })}
       </nav>
 
       {/* Profile/Footer */}
@@ -182,7 +146,8 @@ export function AdminSidebar({ brandName, logoUrl, isOpen, onClose, userName }: 
         <Link
           href="/"
           target="_blank"
-          className="flex items-center gap-2 text-white/40 hover:text-white/70 text-[11px] font-bold transition-all px-1 hover:translate-x-1"
+          className="flex items-center gap-2 text-[11px] font-bold transition-all px-1 hover:translate-x-1"
+          style={{ color: "color-mix(in srgb, var(--text-on-primary), transparent 60%)" }}
         >
           <span>🌐</span>
           <span>View Store →</span>

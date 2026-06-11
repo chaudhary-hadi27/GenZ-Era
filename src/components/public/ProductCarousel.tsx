@@ -29,14 +29,14 @@ export function ProductCarousel({ products, title }: ProductCarouselProps) {
           <div className="gap-2 hidden md:flex">
             <button
               onClick={() => scroll("left")}
-              className="w-8 h-8 rounded-full border border-border flex items-center justify-center bg-white hover:border-accent hover:text-accent transition-all shadow-sm"
+              className="w-8 h-8 rounded-full border border-border flex items-center justify-center bg-surface hover:border-accent hover:text-accent transition-all shadow-sm"
               aria-label="Previous"
             >
               ←
             </button>
             <button
               onClick={() => scroll("right")}
-              className="w-8 h-8 rounded-full border border-border flex items-center justify-center bg-white hover:border-accent hover:text-accent transition-all shadow-sm"
+              className="w-8 h-8 rounded-full border border-border flex items-center justify-center bg-surface hover:border-accent hover:text-accent transition-all shadow-sm"
               aria-label="Next"
             >
               →

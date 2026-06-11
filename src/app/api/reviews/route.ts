@@ -13,6 +13,8 @@ const ReviewSchema = z.object({
   title: z.string().max(150).optional(),
   comment: z.string().max(2000).optional(),
   guestName: z.string().max(100).optional(),
+  imageUrl: z.string().url().nullish(),
+  imagePublicId: z.string().max(255).nullish(),
 });
 
 // GET /api/reviews?productId=xxx
@@ -84,7 +86,7 @@ export async function POST(req: NextRequest) {
     await submitReview({
       ...parsed,
       userId,
-      isApproved: !moderationOn, // Auto-approve when moderation is OFF
+      isApproved: !moderationOn,
     });
 
     return NextResponse.json({

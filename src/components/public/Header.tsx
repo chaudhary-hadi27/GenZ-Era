@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useSession, signOut } from "next-auth/react";
 import { useCartStore } from "@/store/cartStore";
 import { useUIStore } from "@/store/uiStore";
 import { cn } from "@/lib/utils";
+import { formatPrice } from "@/lib/utils";
 
 interface HeaderProps {
   brandName: string;
@@ -53,7 +54,7 @@ function AccountDropdown({ session }: { session: ReturnType<typeof useSession>["
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full mt-2 w-56 bg-white rounded-2xl border border-border shadow-lg animate-scale-in z-50 overflow-hidden">
+        <div className="absolute right-0 top-full mt-2 w-56 bg-surface rounded-2xl border border-border shadow-lg animate-scale-in z-50 overflow-hidden">
           <div className="px-4 py-3 border-b border-border bg-surface">
             <p className="text-sm font-bold text-brand truncate">{session?.user?.name}</p>
             <p className="text-xs text-muted truncate">{session?.user?.email}</p>
@@ -107,7 +108,10 @@ export function Header({ brandName, logoUrl, accentColor = "#e94560" }: HeaderPr
   const [scrolled, setScrolled] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchVal, setSearchVal] = useState("");
+  const [searchResults, setSearchResults] = useState<any[]>([]);
+  const [searchLoading, setSearchLoading] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
+  const searchContainerRef = useRef<HTMLDivElement>(null);
 
   const { data: session } = useSession();
   const totalItems = useCartStore((s) => s.getTotalItems());
@@ -126,10 +130,41 @@ export function Header({ brandName, logoUrl, accentColor = "#e94560" }: HeaderPr
     if (searchOpen) searchRef.current?.focus();
   }, [searchOpen]);
 
+  // Live search debounce
+  useEffect(() => {
+    if (!searchVal.trim() || searchVal.trim().length < 2) {
+      setSearchResults([]);
+      return;
+    }
+    setSearchLoading(true);
+    const timer = setTimeout(() => {
+      fetch(`/api/products?search=${encodeURIComponent(searchVal.trim())}&limit=5`)
+        .then(res => res.json())
+        .then(data => setSearchResults(data.products || []))
+        .catch(() => setSearchResults([]))
+        .finally(() => setSearchLoading(false));
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchVal]);
+
+  // Close search on outside click
+  useEffect(() => {
+    function handler(e: MouseEvent) {
+      if (searchContainerRef.current && !searchContainerRef.current.contains(e.target as Node)) {
+        setSearchOpen(false);
+        setSearchVal("");
+        setSearchResults([]);
+      }
+    }
+    if (searchOpen) document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, [searchOpen]);
+
   const navLinks = [
     { href: "/", label: "Home" },
     { href: "/products", label: "Products" },
     { href: "/products?deals=true", label: "Deals 🔥" },
+    { href: "/blog", label: "Blog" },
     { href: "/contact", label: "Contact" },
   ];
 
@@ -165,23 +200,60 @@ export function Header({ brandName, logoUrl, accentColor = "#e94560" }: HeaderPr
 
           <div className="flex-1" />
 
-          <div className="hidden md:flex items-center">
+          <div ref={searchContainerRef} className="flex items-center relative z-50">
             {searchOpen ? (
-              <div className="flex items-center gap-2 border border-accent rounded-xl px-3 py-2 bg-surface animate-scale-in">
-                <span className="text-muted text-sm">🔍</span>
-                <input
-                  ref={searchRef}
-                  type="text"
-                  value={searchVal}
-                  onChange={(e) => setSearchVal(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && searchVal.trim()) window.location.href = `/products?search=${encodeURIComponent(searchVal)}`;
-                    if (e.key === "Escape") { setSearchOpen(false); setSearchVal(""); }
-                  }}
-                  placeholder="Search products…"
-                  className="w-48 text-sm outline-none bg-transparent"
-                />
-                <button onClick={() => { setSearchOpen(false); setSearchVal(""); }} className="text-muted hover:text-text text-xs">✕</button>
+              <div className="flex flex-col">
+                <div className="flex items-center gap-2 border border-accent rounded-xl px-3 py-2 bg-surface animate-scale-in">
+                  <span className="text-muted text-sm">🔍</span>
+                  <input
+                    ref={searchRef}
+                    type="text"
+                    value={searchVal}
+                    onChange={(e) => setSearchVal(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && searchVal.trim()) {
+                        window.location.href = `/products?search=${encodeURIComponent(searchVal)}`;
+                        setSearchOpen(false);
+                      }
+                      if (e.key === "Escape") { setSearchOpen(false); setSearchVal(""); setSearchResults([]); }
+                    }}
+                    placeholder="Search products…"
+                    className="w-36 md:w-52 text-sm outline-none bg-transparent"
+                  />
+                  {searchLoading && <span className="text-muted text-xs animate-spin">⏳</span>}
+                  <button onClick={() => { setSearchOpen(false); setSearchVal(""); setSearchResults([]); }} className="text-muted hover:text-text text-xs">✕</button>
+                </div>
+                
+                {/* Live search results dropdown */}
+                {searchResults.length > 0 && (
+                  <div className="absolute top-full mt-1 left-0 right-0 bg-surface border border-border rounded-xl shadow-xl z-50 overflow-hidden max-h-[300px] overflow-y-auto">
+                    {searchResults.map((p: any) => (
+                      <Link
+                        key={p.id}
+                        href={`/products/${p.slug}`}
+                        onClick={() => { setSearchOpen(false); setSearchVal(""); setSearchResults([]); }}
+                        className="flex items-center gap-3 px-3 py-2.5 hover:bg-accent/5 transition-colors border-b border-border/50 last:border-0"
+                      >
+                        {p.images?.[0]?.url && (
+                          <div className="w-10 h-10 rounded-lg overflow-hidden bg-surface border border-border shrink-0">
+                            <Image src={p.images[0].url} alt={p.name} width={40} height={40} className="object-cover w-full h-full" />
+                          </div>
+                        )}
+                        <div className="flex-1 min-w-0">
+                          <div className="text-sm font-semibold text-text truncate">{p.name}</div>
+                          <div className="text-xs font-bold text-accent">{formatPrice(p.priceInPaisa)}</div>
+                        </div>
+                      </Link>
+                    ))}
+                    <Link
+                      href={`/products?search=${encodeURIComponent(searchVal)}`}
+                      onClick={() => { setSearchOpen(false); setSearchVal(""); setSearchResults([]); }}
+                      className="block text-center text-xs font-bold text-accent py-2 hover:bg-accent/5 transition-colors"
+                    >
+                      View all results →
+                    </Link>
+                  </div>
+                )}
               </div>
             ) : (
               <button onClick={() => setSearchOpen(true)} className="btn-icon w-9 h-9 rounded-xl" aria-label="Search">🔍</button>

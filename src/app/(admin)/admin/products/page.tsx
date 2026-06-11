@@ -13,20 +13,20 @@ export default async function AdminProductsPage() {
   ]);
 
   return (
-    <div className="p-8">
-      <div className="flex items-start justify-between mb-8">
+    <div className="p-3 md:p-6 lg:p-8 max-w-7xl mx-auto">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6 md:mb-8">
         <div>
-          <h1 className="font-display font-bold text-2xl text-brand">Product Management</h1>
-          <p className="text-muted text-sm mt-1">Add, edit, and organize your catalog</p>
+          <h1 className="font-display font-bold text-xl md:text-2xl text-brand">Product Management</h1>
+          <p className="text-muted text-xs md:text-sm mt-1">Add, edit, and organize your catalog</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 w-full sm:w-auto">
           <button className="btn-secondary text-sm px-4 py-2">📥 Import CSV</button>
           <ProductFormClient categories={categories} />
         </div>
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 md:gap-4 mb-6 md:mb-8">
         {[
           { label: "Total Products", value: products.length, icon: "📦" },
           { label: "Active", value: products.filter((p) => p.isActive).length, icon: "✅" },
@@ -42,13 +42,13 @@ export default async function AdminProductsPage() {
       </div>
 
       {/* Products table */}
-      <div className="card p-0 overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-border">
+      <div className="card p-0 overflow-hidden border border-border shadow-sm">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between px-4 sm:px-5 py-3 sm:py-4 border-b border-border gap-3">
           <h2 className="font-bold text-base text-brand">All Products ({products.length})</h2>
           <input
             type="search"
             placeholder="🔍 Search products…"
-            className="input w-56 py-2 text-sm"
+            className="input w-full sm:w-56 py-2 text-sm"
           />
         </div>
         <div className="overflow-x-auto">

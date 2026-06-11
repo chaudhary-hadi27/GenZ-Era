@@ -64,9 +64,6 @@ export default function RegisterPage() {
           <Button onClick={() => signIn("google", { callbackUrl: "/" })} variant="secondary" fullWidth>
             <span className="text-lg">G</span> Continue with Google
           </Button>
-          <Button onClick={() => signIn("facebook", { callbackUrl: "/" })} variant="secondary" fullWidth>
-            <span className="text-lg">f</span> Continue with Facebook
-          </Button>
 
           <div className="flex items-center gap-3">
             <div className="flex-1 h-px bg-border" />

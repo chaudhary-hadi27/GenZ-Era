@@ -17,7 +17,7 @@ export default async function AdminDealsPage() {
   );
 
   return (
-    <div className="p-8 space-y-8">
+    <div className="p-4 md:p-8 space-y-6 md:space-y-8">
       <div className="flex items-start justify-between">
         <div>
           <h1 className="font-display font-bold text-2xl text-brand">Deals & Coupon Engine</h1>

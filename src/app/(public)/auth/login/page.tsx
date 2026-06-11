@@ -65,16 +65,6 @@ function LoginForm() {
             <span className="text-lg">G</span>
             Continue with Google
           </Button>
-          <Button
-            onClick={() => handleOAuth("facebook")}
-            loading={oauthLoading === "facebook"}
-            variant="secondary"
-            fullWidth
-            size="md"
-          >
-            <span className="text-lg">f</span>
-            Continue with Facebook
-          </Button>
 
           <div className="flex items-center gap-3">
             <div className="flex-1 h-px bg-border" />

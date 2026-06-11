@@ -72,14 +72,14 @@ export default async function AdminAnalyticsPage() {
   ];
 
   return (
-    <div className="p-8">
+    <div className="p-3 md:p-6 lg:p-8 max-w-7xl mx-auto">
       {/* Header */}
-      <div className="flex items-start justify-between mb-8">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6 md:mb-8">
         <div>
-          <h1 className="font-display font-bold text-2xl text-brand">User Behavior Analytics</h1>
-          <p className="text-muted text-sm mt-1">Real-time insights into what your customers want</p>
+          <h1 className="font-display font-bold text-xl md:text-2xl text-brand">User Behavior Analytics</h1>
+          <p className="text-muted text-xs md:text-sm mt-1">Real-time insights into what your customers want</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 w-full sm:w-auto">
           <select className="select w-auto text-sm py-2 px-3">
             <option>Last 7 days</option>
             <option>Last 30 days</option>
@@ -90,9 +90,9 @@ export default async function AdminAnalyticsPage() {
       </div>
 
       {/* Stat cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4 mb-6 md:mb-8">
         {statCards.map((card) => (
-          <div key={card.label} className="card relative overflow-hidden">
+          <div key={card.label} className="card p-3 md:p-5 relative overflow-hidden">
             <div className="absolute top-0 right-0 w-20 h-20 rounded-full opacity-5 bg-accent -translate-y-6 translate-x-6" />
             <div className="text-2xl mb-3">{card.icon}</div>
             <div className="font-display font-extrabold text-2xl text-brand">{card.value}</div>
@@ -104,9 +104,9 @@ export default async function AdminAnalyticsPage() {
         ))}
       </div>
 
-      <div className="grid lg:grid-cols-2 gap-6 mb-6">
+      <div className="grid lg:grid-cols-2 gap-4 md:gap-6 mb-6">
         {/* Top Products */}
-        <div className="card">
+        <div className="card p-4 md:p-6">
           <h2 className="font-bold text-base text-brand mb-4">🔥 Most Viewed Products (7 days)</h2>
           <div className="space-y-3">
             {topProducts.length === 0 ? (
@@ -144,7 +144,7 @@ export default async function AdminAnalyticsPage() {
         </div>
 
         {/* Conversion Funnel */}
-        <div className="card">
+        <div className="card p-4 md:p-6">
           <h2 className="font-bold text-base text-brand mb-4">📉 Conversion Funnel</h2>
           <div className="space-y-3">
             {funnelSteps.map((step) => (
@@ -193,9 +193,9 @@ export default async function AdminAnalyticsPage() {
       </div>
 
       {/* Revenue summary */}
-      <div className="card">
+      <div className="card p-4 md:p-6">
         <h2 className="font-bold text-base text-brand mb-4">💰 Revenue Overview</h2>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
           {[
             { label: "Today", total: revenue.today.total, count: revenue.today.count },
             { label: "This Week", total: revenue.week.total, count: revenue.week.count },

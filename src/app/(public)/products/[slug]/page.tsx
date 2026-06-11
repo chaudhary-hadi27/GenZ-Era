@@ -22,6 +22,7 @@ import { ViewTracker } from "@/components/public/ViewTracker";
 import { Suspense } from "react";
 import { SameCategoryProducts, OtherCategoryProducts } from "@/components/public/CategoryProducts";
 import { WishlistButton } from "@/components/public/WishlistButton";
+import { LiveBuyerCounter } from "@/components/public/LiveBuyerCounter";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -165,10 +166,7 @@ export default async function ProductPage({ params }: Props) {
                     🔥 {product.totalSales}+ sold
                   </span>
                 )}
-                <span className="text-[10px] text-muted font-bold flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
-                  {Math.max(3, (product.id.charCodeAt(0) % 15) + 5)} viewing now
-                </span>
+                <LiveBuyerCounter productId={product.id} className="transform scale-[0.85] origin-left -ml-2" />
               </div>
             </div>
 
@@ -214,6 +212,7 @@ export default async function ProductPage({ params }: Props) {
               <VariantSelector variants={variants} />
             )}
 
+
             {/* Scarcity */}
             {isLowStock && (
               <div className="flex items-center gap-2 mb-4">
@@ -255,7 +254,7 @@ export default async function ProductPage({ params }: Props) {
                 <div className="flex items-center gap-2 flex-wrap mb-3">
                   <div className="flex items-center gap-1.5">
                     <div
-                      className="w-14 h-14 rounded-xl bg-white border border-border flex items-center justify-center overflow-hidden"
+                      className="w-14 h-14 rounded-xl bg-surface border border-border flex items-center justify-center overflow-hidden"
                     >
                       <Image
                         src={getCoverImage(images)}
@@ -273,7 +272,7 @@ export default async function ProductPage({ params }: Props) {
                       <span key={r.id} className="flex items-center gap-1.5">
                         <span className="text-muted font-bold">+</span>
                         <div className="flex items-center gap-1.5">
-                          <div className="w-14 h-14 rounded-xl bg-white border border-border flex items-center justify-center overflow-hidden">
+                          <div className="w-14 h-14 rounded-xl bg-surface border border-border flex items-center justify-center overflow-hidden">
                             <Image src={rImg} alt={r.name} width={56} height={56} className="object-cover" />
                           </div>
                           <span className="text-xs text-muted max-w-[64px] truncate">{r.name}</span>
@@ -321,6 +320,19 @@ export default async function ProductPage({ params }: Props) {
           reviewCount={product.reviewCount}
         />
 
+        {/* ── MORE CATEGORY PRODUCTS ───────────────────────────────────── */}
+        {product.categoryId && (
+          <div className="space-y-4">
+            <Suspense fallback={<div className="h-40 mt-12 animate-pulse bg-surface rounded-xl" />}>
+              <SameCategoryProducts categoryId={product.categoryId} productId={product.id} />
+            </Suspense>
+
+            <Suspense fallback={<div className="h-40 mt-12 animate-pulse bg-surface rounded-xl" />}>
+              <OtherCategoryProducts categoryId={product.categoryId} />
+            </Suspense>
+          </div>
+        )}
+
         {/* ── RELATED PRODUCTS ─────────────────────────────────────────── */}
         {related.length > 0 && (
           <div className="mt-12 border-t border-border pt-10">
@@ -329,19 +341,6 @@ export default async function ProductPage({ params }: Props) {
               title="You May Also Like" 
             />
           </div>
-        )}
-
-        {/* ── MORE CATEGORY PRODUCTS ───────────────────────────────────── */}
-        {product.categoryId && (
-          <>
-            <Suspense fallback={<div className="h-40 mt-12 animate-pulse bg-surface rounded-xl" />}>
-              <SameCategoryProducts categoryId={product.categoryId} productId={product.id} />
-            </Suspense>
-
-            <Suspense fallback={<div className="h-40 mt-12 animate-pulse bg-surface rounded-xl" />}>
-              <OtherCategoryProducts categoryId={product.categoryId} />
-            </Suspense>
-          </>
         )}
       </div>
     </>

@@ -49,7 +49,7 @@ export function CategoryScroll({ children, className }: Props) {
       <button
         onClick={() => scroll("left")}
         className={cn(
-          "absolute left-0 top-1/2 -translate-y-1/2 -translate-x-1/2 z-20 w-10 h-10 rounded-full bg-white shadow-xl border border-border items-center justify-center transition-all duration-300 hover:bg-accent hover:text-white hidden lg:flex",
+          "absolute left-0 top-1/2 -translate-y-1/2 -translate-x-1/2 z-20 w-10 h-10 rounded-full bg-surface shadow-xl border border-border items-center justify-center transition-all duration-300 hover:bg-accent hover:text-white hidden lg:flex",
           showLeft ? "opacity-100 scale-100" : "opacity-0 scale-90 pointer-events-none"
         )}
         aria-label="Scroll Left"
@@ -60,7 +60,7 @@ export function CategoryScroll({ children, className }: Props) {
       <button
         onClick={() => scroll("right")}
         className={cn(
-          "absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 z-20 w-10 h-10 rounded-full bg-white shadow-xl border border-border items-center justify-center transition-all duration-300 hover:bg-accent hover:text-white hidden lg:flex",
+          "absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 z-20 w-10 h-10 rounded-full bg-surface shadow-xl border border-border items-center justify-center transition-all duration-300 hover:bg-accent hover:text-white hidden lg:flex",
           showRight ? "opacity-100 scale-100" : "opacity-0 scale-90 pointer-events-none"
         )}
         aria-label="Scroll Right"

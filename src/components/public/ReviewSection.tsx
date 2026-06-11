@@ -12,6 +12,7 @@ interface ReviewRow {
     rating: number;
     title: string | null;
     comment: string | null;
+    imageUrl?: string | null;
     createdAt: Date;
     isFeatured: boolean;
   };
@@ -40,6 +41,9 @@ export function ReviewSection({
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [filter, setFilter] = useState<number | null>(null);
+  const [reviewImage, setReviewImage] = useState<File | null>(null);
+  const [reviewImagePreview, setReviewImagePreview] = useState<string | null>(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
 
   const displayed = filter
     ? reviews.filter((r) => r.review.rating === filter)
@@ -55,14 +59,48 @@ export function ReviewSection({
     if (!comment.trim()) return;
     setSubmitting(true);
     try {
+      let imageUrl: string | undefined;
+      let imagePublicId: string | undefined;
+
+      if (reviewImage) {
+        setUploadingImage(true);
+        const fd = new FormData();
+        fd.append("file", reviewImage);
+        fd.append("type", "review");
+        const uploadRes = await fetch("/api/upload", { method: "POST", body: fd });
+        if (uploadRes.ok) {
+          const data = await uploadRes.json();
+          imageUrl = data.url;
+          imagePublicId = data.publicId;
+        }
+        setUploadingImage(false);
+      }
+
       const res = await fetch("/api/reviews", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ productId, rating, comment, guestName: name }),
+        body: JSON.stringify({ productId, rating, comment, guestName: name, imageUrl, imagePublicId }),
       });
       if (res.ok) {
+        const fakeId = "temp-" + Date.now();
+        const newReview: ReviewRow = {
+          review: {
+            id: fakeId,
+            rating,
+            title: null,
+            comment,
+            imageUrl: reviewImagePreview,
+            createdAt: new Date(),
+            isFeatured: false,
+          },
+          userName: name.trim() || null,
+          userImage: null,
+        };
+        setReviews([newReview, ...reviews]);
         setSubmitted(true);
         setShowForm(false);
+        setReviewImage(null);
+        setReviewImagePreview(null);
       }
     } finally {
       setSubmitting(false);
@@ -166,20 +204,51 @@ export function ReviewSection({
             className="textarea mb-3"
             rows={4}
           />
+          <div className="mt-4">
+            <label className="label text-sm mb-2 block">📷 Add Photo (optional)</label>
+            <div className="relative w-full aspect-[3/1] rounded-xl border-2 border-dashed border-border/50 hover:border-accent/50 flex flex-col items-center justify-center overflow-hidden bg-surface cursor-pointer transition-colors group">
+              <input 
+                type="file" 
+                accept="image/*" 
+                className="absolute inset-0 opacity-0 cursor-pointer z-10"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) {
+                    setReviewImage(f);
+                    setReviewImagePreview(URL.createObjectURL(f));
+                  }
+                }}
+              />
+              {reviewImagePreview ? (
+                <div className="absolute inset-0">
+                  <img src={reviewImagePreview} alt="Preview" className="w-full h-full object-contain" />
+                  <div className="absolute inset-0 bg-black/30 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+                    <span className="text-white text-xs font-bold bg-black/50 px-3 py-1 rounded-full">Change</span>
+                  </div>
+                </div>
+              ) : (
+                <div className="text-center p-4">
+                  <span className="text-2xl mb-1 block opacity-50">📷</span>
+                  <span className="text-xs font-bold text-muted">Add a photo</span>
+                </div>
+              )}
+            </div>
+          </div>
           <Button
             onClick={submit}
-            loading={submitting}
+            loading={submitting || uploadingImage}
             disabled={!comment.trim()}
             variant="primary"
+            className="mt-4"
           >
-            Submit Review
+            {uploadingImage ? "Uploading Photo…" : "Submit Review"}
           </Button>
         </div>
       )}
 
       {submitted && (
         <div className="bg-success/8 border border-success/20 rounded-xl p-4 mb-6 text-sm font-semibold text-success animate-scale-in">
-          ✅ Thank you! Your review has been submitted successfully.
+          ✅ Thank you for your review!
         </div>
       )}
 
@@ -233,6 +302,11 @@ export function ReviewSection({
                 <p className="text-sm text-muted leading-relaxed">
                   {row.review.comment}
                 </p>
+              )}
+              {row.review.imageUrl && (
+                <div className="mt-2 rounded-xl overflow-hidden border border-border max-w-[200px]">
+                  <img src={row.review.imageUrl} alt="Review" className="w-full h-auto object-cover" />
+                </div>
               )}
             </div>
           ))}
