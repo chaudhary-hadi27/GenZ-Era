@@ -228,3 +228,4 @@ npm run db:generate  # Generate migration files
 ---
 
 Built with ❤️ for Pakistan 🇵🇰
+# GenZ-Era
