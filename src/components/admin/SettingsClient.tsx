@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
+import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -64,6 +65,16 @@ export function SettingsClient({ initialSettings }: { initialSettings: BrandSett
   const [heroProductConfig, setHeroProductConfig] = useState<{scale: number; x: number; y: number; blur?: number}>(
     (initialSettings.heroProductConfig as any) ?? { scale: 1, x: 0, y: 0, blur: 0 }
   );
+  const [headerBgColor, setHeaderBgColor] = useState(initialSettings.headerBgColor ?? "#ffffff");
+  const [headerTextColor, setHeaderTextColor] = useState(initialSettings.headerTextColor ?? "#020617");
+  const [footerBgColor, setFooterBgColor] = useState(initialSettings.footerBgColor ?? "#ffffff");
+  const [footerTextColor, setFooterTextColor] = useState(initialSettings.footerTextColor ?? "#64748b");
+  const [buttonBgColor, setButtonBgColor] = useState(initialSettings.buttonBgColor ?? "#e94560");
+  const [buttonTextColor, setButtonTextColor] = useState(initialSettings.buttonTextColor ?? "#ffffff");
+  const [bodyBgColor, setBodyBgColor] = useState(initialSettings.bodyBgColor ?? "#ffffff");
+  const [bodyTextColor, setBodyTextColor] = useState(initialSettings.bodyTextColor ?? "#020617");
+  const [cardBgColor, setCardBgColor] = useState(initialSettings.cardBgColor ?? "#ffffff");
+  const [membershipFee, setMembershipFee] = useState(String(initialSettings.membershipFee ?? 999));
 
   const dragStartRef = useRef({ x: 0, y: 0, configX: 0, configY: 0 });
   const [isDraggingCanvas, setIsDraggingCanvas] = useState(false);
@@ -308,6 +319,16 @@ export function SettingsClient({ initialSettings }: { initialSettings: BrandSett
           theme,
           reviewModerationEnabled: reviewModeration,
           heroProductConfig,
+          headerBgColor,
+          headerTextColor,
+          footerBgColor,
+          footerTextColor,
+          buttonBgColor,
+          buttonTextColor,
+          bodyBgColor,
+          bodyTextColor,
+          cardBgColor,
+          membershipFee: Number(membershipFee),
           ...(logoUrl ? { logoUrl, logoPublicId } : {}),
           ...(heroMediaUrl ? { heroMediaUrl, heroMediaPublicId } : {}),
         }),
@@ -618,6 +639,77 @@ export function SettingsClient({ initialSettings }: { initialSettings: BrandSett
             </div>
           </div>
 
+          <div className="card space-y-4">
+            <h2 className="font-bold text-base text-brand">🎨 Detailed Color Controls</h2>
+            <p className="text-xs text-muted -mt-2">Customize exact colors for header, footer, body background, text, and buttons.</p>
+            
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="text-xs font-bold text-muted uppercase tracking-wider block mb-1.5">Header Background</label>
+                <div className="flex items-center gap-2">
+                  <input type="color" value={headerBgColor} onChange={(e) => setHeaderBgColor(e.target.value)} className="w-8 h-8 rounded-xl border border-border cursor-pointer shrink-0" />
+                  <input type="text" value={headerBgColor} onChange={(e) => setHeaderBgColor(e.target.value)} className="input text-xs font-mono" />
+                </div>
+              </div>
+              <div>
+                <label className="text-xs font-bold text-muted uppercase tracking-wider block mb-1.5">Header Text</label>
+                <div className="flex items-center gap-2">
+                  <input type="color" value={headerTextColor} onChange={(e) => setHeaderTextColor(e.target.value)} className="w-8 h-8 rounded-xl border border-border cursor-pointer shrink-0" />
+                  <input type="text" value={headerTextColor} onChange={(e) => setHeaderTextColor(e.target.value)} className="input text-xs font-mono" />
+                </div>
+              </div>
+              <div>
+                <label className="text-xs font-bold text-muted uppercase tracking-wider block mb-1.5">Footer Background</label>
+                <div className="flex items-center gap-2">
+                  <input type="color" value={footerBgColor} onChange={(e) => setFooterBgColor(e.target.value)} className="w-8 h-8 rounded-xl border border-border cursor-pointer shrink-0" />
+                  <input type="text" value={footerBgColor} onChange={(e) => setFooterBgColor(e.target.value)} className="input text-xs font-mono" />
+                </div>
+              </div>
+              <div>
+                <label className="text-xs font-bold text-muted uppercase tracking-wider block mb-1.5">Footer Text</label>
+                <div className="flex items-center gap-2">
+                  <input type="color" value={footerTextColor} onChange={(e) => setFooterTextColor(e.target.value)} className="w-8 h-8 rounded-xl border border-border cursor-pointer shrink-0" />
+                  <input type="text" value={footerTextColor} onChange={(e) => setFooterTextColor(e.target.value)} className="input text-xs font-mono" />
+                </div>
+              </div>
+              <div>
+                <label className="text-xs font-bold text-muted uppercase tracking-wider block mb-1.5">Button Background</label>
+                <div className="flex items-center gap-2">
+                  <input type="color" value={buttonBgColor} onChange={(e) => setButtonBgColor(e.target.value)} className="w-8 h-8 rounded-xl border border-border cursor-pointer shrink-0" />
+                  <input type="text" value={buttonBgColor} onChange={(e) => setButtonBgColor(e.target.value)} className="input text-xs font-mono" />
+                </div>
+              </div>
+              <div>
+                <label className="text-xs font-bold text-muted uppercase tracking-wider block mb-1.5">Button Text</label>
+                <div className="flex items-center gap-2">
+                  <input type="color" value={buttonTextColor} onChange={(e) => setButtonTextColor(e.target.value)} className="w-8 h-8 rounded-xl border border-border cursor-pointer shrink-0" />
+                  <input type="text" value={buttonTextColor} onChange={(e) => setButtonTextColor(e.target.value)} className="input text-xs font-mono" />
+                </div>
+              </div>
+              <div>
+                <label className="text-xs font-bold text-muted uppercase tracking-wider block mb-1.5">Body Background</label>
+                <div className="flex items-center gap-2">
+                  <input type="color" value={bodyBgColor} onChange={(e) => setBodyBgColor(e.target.value)} className="w-8 h-8 rounded-xl border border-border shrink-0" />
+                  <input type="text" value={bodyBgColor} onChange={(e) => setBodyBgColor(e.target.value)} className="input text-xs font-mono" />
+                </div>
+              </div>
+              <div>
+                <label className="text-xs font-bold text-muted uppercase tracking-wider block mb-1.5">Body Text</label>
+                <div className="flex items-center gap-2">
+                  <input type="color" value={bodyTextColor} onChange={(e) => setBodyTextColor(e.target.value)} className="w-8 h-8 rounded-xl border border-border shrink-0" />
+                  <input type="text" value={bodyTextColor} onChange={(e) => setBodyTextColor(e.target.value)} className="input text-xs font-mono" />
+                </div>
+              </div>
+              <div className="sm:col-span-2">
+                <label className="text-xs font-bold text-muted uppercase tracking-wider block mb-1.5">Card Background</label>
+                <div className="flex items-center gap-2">
+                  <input type="color" value={cardBgColor} onChange={(e) => setCardBgColor(e.target.value)} className="w-8 h-8 rounded-xl border border-border shrink-0" />
+                  <input type="text" value={cardBgColor} onChange={(e) => setCardBgColor(e.target.value)} className="input text-xs font-mono" />
+                </div>
+              </div>
+            </div>
+          </div>
+
             </div>
           )}
 
@@ -661,7 +753,11 @@ export function SettingsClient({ initialSettings }: { initialSettings: BrandSett
                         <video 
                           src={heroMediaFile ? URL.createObjectURL(heroMediaFile) : heroMediaPreview} 
                           className="w-full h-full object-cover" 
-                          style={{ filter: `blur(${heroProductConfig.blur || 0}px)` }}
+                          style={{ 
+                            objectPosition: `calc(50% + ${(heroProductConfig?.x || 0) / 2}%) calc(50% + ${(heroProductConfig?.y || 0) / 2}%)`,
+                            transform: `scale(${heroProductConfig.scale})`,
+                            filter: `blur(${heroProductConfig.blur || 0}px)` 
+                          }}
                           muted autoPlay loop playsInline 
                         />
                       </div>
@@ -696,23 +792,19 @@ export function SettingsClient({ initialSettings }: { initialSettings: BrandSett
                     
                     {/* Controls */}
                     <div className="flex flex-col gap-3 p-4 bg-surface rounded-xl border border-border shadow-sm">
-                      <div className={`grid gap-4 pb-2 border-b border-border/50 ${heroType === "image" ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-1"}`}>
-                        {heroType === "image" && (
-                          <>
-                             <div className="flex flex-col gap-1.5">
-                                <label className="text-xs text-muted font-bold">Scale ({heroProductConfig.scale}x)</label>
-                                <input type="range" min="0.5" max="3" step="0.1" value={heroProductConfig.scale} onChange={(e)=>setHeroProductConfig(p=>({...p, scale: parseFloat(e.target.value)}))} className="w-full accent-accent" />
-                             </div>
-                             <div className="flex flex-col gap-1.5">
-                                <label className="text-xs text-muted font-bold">Pan X ({heroProductConfig.x}%)</label>
-                                <input type="range" min="-100" max="100" value={heroProductConfig.x} onChange={(e)=>setHeroProductConfig(p=>({...p, x: parseFloat(e.target.value)}))} className="w-full accent-accent" />
-                             </div>
-                             <div className="flex flex-col gap-1.5">
-                                <label className="text-xs text-muted font-bold">Pan Y ({heroProductConfig.y}%)</label>
-                                <input type="range" min="-100" max="100" value={heroProductConfig.y} onChange={(e)=>setHeroProductConfig(p=>({...p, y: parseFloat(e.target.value)}))} className="w-full accent-accent" />
-                             </div>
-                          </>
-                        )}
+                      <div className="grid gap-4 pb-2 border-b border-border/50 grid-cols-2 sm:grid-cols-4">
+                        <div className="flex flex-col gap-1.5">
+                           <label className="text-xs text-muted font-bold">Scale ({heroProductConfig.scale}x)</label>
+                           <input type="range" min="0.5" max="3" step="0.1" value={heroProductConfig.scale} onChange={(e)=>setHeroProductConfig(p=>({...p, scale: parseFloat(e.target.value)}))} className="w-full accent-accent" />
+                        </div>
+                        <div className="flex flex-col gap-1.5">
+                           <label className="text-xs text-muted font-bold">Pan X ({heroProductConfig.x}%)</label>
+                           <input type="range" min="-100" max="100" value={heroProductConfig.x} onChange={(e)=>setHeroProductConfig(p=>({...p, x: parseFloat(e.target.value)}))} className="w-full accent-accent" />
+                        </div>
+                        <div className="flex flex-col gap-1.5">
+                           <label className="text-xs text-muted font-bold">Pan Y ({heroProductConfig.y}%)</label>
+                           <input type="range" min="-100" max="100" value={heroProductConfig.y} onChange={(e)=>setHeroProductConfig(p=>({...p, y: parseFloat(e.target.value)}))} className="w-full accent-accent" />
+                        </div>
                         <div className="flex flex-col gap-1.5">
                            <label className="text-xs text-muted font-bold">Blur ({heroProductConfig.blur || 0}px)</label>
                            <input type="range" min="0" max="20" step="0.5" value={heroProductConfig.blur || 0} onChange={(e)=>setHeroProductConfig(p=>({...p, blur: parseFloat(e.target.value)}))} className="w-full accent-accent" />
@@ -1074,6 +1166,14 @@ export function SettingsClient({ initialSettings }: { initialSettings: BrandSett
               hint="Delivery cost is baked into your product prices. Customers see FREE delivery as a bonus."
             />
 
+            <Input
+              label="Pro Membership Fee (Rs.)"
+              type="number"
+              value={membershipFee}
+              onChange={(e) => setMembershipFee(e.target.value)}
+              hint="Set the one-time or subscription fee for Inner Circle Pro membership."
+            />
+
             <div className="flex items-center justify-between p-4 bg-surface rounded-xl border border-border">
               <div>
                 <div className="text-sm font-bold text-text">PWA Install Popup</div>
@@ -1181,9 +1281,28 @@ export function SettingsClient({ initialSettings }: { initialSettings: BrandSett
                 <div className="relative text-center bg-gray-900 border-b border-border shrink-0" style={{ height: "200px" }}>
                   {(heroMediaPreview || heroMediaFile) ? (
                     heroType === "video" ? (
-                      <video src={heroMediaFile ? URL.createObjectURL(heroMediaFile) : heroMediaPreview} autoPlay muted loop className="absolute inset-0 w-full h-full object-cover opacity-60" />
+                      <video 
+                        src={heroMediaFile ? URL.createObjectURL(heroMediaFile) : heroMediaPreview} 
+                        autoPlay muted loop 
+                        className="absolute inset-0 w-full h-full object-cover opacity-60" 
+                        style={{
+                          objectPosition: `calc(50% + ${(heroProductConfig?.x || 0) / 2}%) calc(50% + ${(heroProductConfig?.y || 0) / 2}%)`,
+                          transform: `scale(${heroProductConfig.scale})`,
+                          filter: `blur(${heroProductConfig.blur || 0}px)`
+                        }}
+                      />
                     ) : (
-                      <Image src={heroMediaFile ? URL.createObjectURL(heroMediaFile) : heroMediaPreview} alt="Hero" fill className="absolute inset-0 w-full h-full object-cover opacity-60" />
+                      <Image 
+                        src={heroMediaFile ? URL.createObjectURL(heroMediaFile) : heroMediaPreview} 
+                        alt="Hero" 
+                        fill 
+                        className="absolute inset-0 w-full h-full object-cover opacity-60" 
+                        style={{
+                          objectPosition: `calc(50% + ${(heroProductConfig?.x || 0) / 2}%) calc(50% + ${(heroProductConfig?.y || 0) / 2}%)`,
+                          transform: `scale(${heroProductConfig.scale})`,
+                          filter: `blur(${heroProductConfig.blur || 0}px)`
+                        }}
+                      />
                     )
                   ) : (
                     <div className="absolute inset-0 w-full h-full bg-slate-800" />

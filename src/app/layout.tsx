@@ -200,6 +200,31 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             background-color: var(--bg-main);
             color: var(--text-main);
           }
+
+          html, :root {
+            --header-bg: ${settings.headerBgColor || "#ffffff"};
+            --header-text: ${settings.headerTextColor || "#020617"};
+            --footer-bg: ${settings.footerBgColor || "#ffffff"};
+            --footer-text: ${settings.footerTextColor || "#64748b"};
+            --btn-bg: ${settings.buttonBgColor || settings.accentColor || "#e94560"};
+            --btn-text: ${settings.buttonTextColor || "#ffffff"};
+          }
+
+          /* Force custom design overrides if present in DB */
+          ${settings.bodyBgColor ? `html, :root, [data-theme] { --bg-main: ${settings.bodyBgColor} !important; }` : ''}
+          ${settings.bodyTextColor ? `html, :root, [data-theme] { --text-main: ${settings.bodyTextColor} !important; }` : ''}
+          ${settings.cardBgColor ? `html, :root, [data-theme] { --bg-card: ${settings.cardBgColor} !important; }` : ''}
+
+          /* Apply custom button styling */
+          .btn-primary, button.btn-primary, a.btn-primary {
+            background: var(--btn-bg) !important;
+            color: var(--btn-text) !important;
+            box-shadow: none !important;
+          }
+          .btn-primary:hover, button.btn-primary:hover, a.btn-primary:hover {
+            opacity: 0.9 !important;
+            transform: translateY(-1px) !important;
+          }
         `}} />
       </head>
       <body>

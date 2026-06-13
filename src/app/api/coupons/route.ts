@@ -109,3 +109,58 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ error: "Failed to create coupon" }, { status: 500 });
   }
 }
+
+export async function PATCH(req: NextRequest) {
+  const session = await getServerSession(authOptions);
+  // @ts-expect-error
+  if (!session || session.user?.role !== "admin") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  try {
+    const body = await req.json();
+    const { id, ...rest } = body;
+    if (!id) {
+      return NextResponse.json({ error: "Missing coupon ID" }, { status: 400 });
+    }
+
+    if (Object.keys(rest).length > 1) {
+      const parsed = CouponSchema.partial().parse(rest);
+      const updateData: any = { ...parsed };
+      if (parsed.code) updateData.code = parsed.code.toUpperCase();
+      if (parsed.minOrderRs !== undefined) updateData.minOrderInPaisa = Math.round(parsed.minOrderRs * 100);
+      if (parsed.expiresAt !== undefined) updateData.expiresAt = parsed.expiresAt ? new Date(parsed.expiresAt) : null;
+
+      await db.update(coupons).set(updateData).where(eq(coupons.id, id));
+    } else {
+      if (rest.isActive !== undefined) {
+        await db.update(coupons).set({ isActive: rest.isActive }).where(eq(coupons.id, id));
+      }
+    }
+    revalidatePath("/", "layout");
+    return NextResponse.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    return NextResponse.json({ error: "Failed to update coupon" }, { status: 500 });
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  const session = await getServerSession(authOptions);
+  // @ts-expect-error
+  if (!session || session.user?.role !== "admin") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  try {
+    const { searchParams } = new URL(req.url);
+    const id = searchParams.get("id");
+    if (!id) {
+      return NextResponse.json({ error: "Missing coupon ID" }, { status: 400 });
+    }
+    await db.delete(coupons).where(eq(coupons.id, id));
+    revalidatePath("/", "layout");
+    return NextResponse.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    return NextResponse.json({ error: "Failed to delete coupon" }, { status: 500 });
+  }
+}

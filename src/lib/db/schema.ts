@@ -234,10 +234,9 @@ export const brandSettings = pgTable("brand_settings", {
     .$type<{ text: string; author: string; rating: number }>()
     .default(sql`'{"text": "Absolutely amazing quality! Delivered within the same day. This is the only place I shop from now.", "author": "Fatima, Karachi", "rating": 5}'::jsonb`),
   
-  // Custom interactive canvas position for the hero image (product foreground style)
   heroProductConfig: jsonb("hero_product_config")
-    .$type<{ scale: number; x: number; y: number }>()
-    .default(sql`'{"scale": 1, "x": 0, "y": 0}'::jsonb`),
+    .$type<{ scale: number; x: number; y: number; blur?: number }>()
+    .default(sql`'{"scale": 1, "x": 0, "y": 0, "blur": 0}'::jsonb`),
 
   
   // Manual Payment Credentials (JazzCash, EasyPaisa, SadaPay, etc.)
@@ -283,7 +282,7 @@ export const brandSettings = pgTable("brand_settings", {
         "title": "Join the 1%",
         "subtitle": "Skip the queue. End delivery fees. Access drops before everyone else. This is not for everyone.",
         "ctaText": "Unlock Access",
-        "ctaUrl": "/bro",
+        "ctaUrl": "/membership",
         "isPremium": true,
         "isHidden": false,
         "benefits": [
@@ -309,6 +308,16 @@ export const brandSettings = pgTable("brand_settings", {
 
   reviewModerationEnabled: boolean("review_moderation_enabled").notNull().default(true),
   theme: varchar("theme", { length: 20 }).notNull().default("light"), // dark, light, system
+  headerBgColor: varchar("header_bg_color", { length: 7 }).notNull().default("#ffffff"),
+  headerTextColor: varchar("header_text_color", { length: 7 }).notNull().default("#020617"),
+  footerBgColor: varchar("footer_bg_color", { length: 7 }).notNull().default("#ffffff"),
+  footerTextColor: varchar("footer_text_color", { length: 7 }).notNull().default("#64748b"),
+  buttonBgColor: varchar("button_bg_color", { length: 7 }).notNull().default("#e94560"),
+  buttonTextColor: varchar("button_text_color", { length: 7 }).notNull().default("#ffffff"),
+  bodyBgColor: varchar("body_bg_color", { length: 7 }).notNull().default("#ffffff"),
+  bodyTextColor: varchar("body_text_color", { length: 7 }).notNull().default("#020617"),
+  cardBgColor: varchar("card_bg_color", { length: 7 }).notNull().default("#ffffff"),
+  membershipFee: integer("membership_fee").notNull().default(999),
   updatedAt: timestamp("updated_at")
     .notNull()
     .defaultNow()

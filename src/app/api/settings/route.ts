@@ -37,7 +37,8 @@ export async function PATCH(req: NextRequest) {
       "freeShippingThreshold",
       "pwaEnabled", "pwaInstallDelaySec",
       "whatsappNumber", "whatsappGroupLink", "whatsappCommunityLink", "trustAvatars", "heroTestimonial", "marketingModules", "paymentCredentials",
-      "theme", "reviewModerationEnabled", "heroProductConfig"
+      "theme", "reviewModerationEnabled", "heroProductConfig",
+      "headerBgColor", "headerTextColor", "footerBgColor", "footerTextColor", "buttonBgColor", "buttonTextColor", "bodyBgColor", "bodyTextColor", "cardBgColor", "membershipFee"
     ];
 
     const filtered = Object.fromEntries(

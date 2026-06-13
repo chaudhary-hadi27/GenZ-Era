@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 export async function PATCH(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   const session = await getServerSession(authOptions);
   // @ts-expect-error
@@ -16,8 +16,9 @@ export async function PATCH(
   }
 
   try {
+    const { id } = await params;
     const body = await req.json();
-    const result = await upsertBlogPost({ ...body, id: params.id });
+    const result = await upsertBlogPost({ ...body, id });
     return NextResponse.json({ post: result[0] });
   } catch (error) {
     console.error(error);
@@ -27,7 +28,7 @@ export async function PATCH(
 
 export async function DELETE(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   const session = await getServerSession(authOptions);
   // @ts-expect-error
@@ -36,7 +37,8 @@ export async function DELETE(
   }
 
   try {
-    await deleteBlogPost(params.id);
+    const { id } = await params;
+    await deleteBlogPost(id);
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error(error);

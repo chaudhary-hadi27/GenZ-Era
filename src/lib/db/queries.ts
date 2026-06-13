@@ -531,7 +531,49 @@ export async function getOrderWithItems(orderId: string) {
     .from(orderItems)
     .where(eq(orderItems.orderId, orderId));
 
-  return { ...order[0], items };
+  const populatedItems = items.map((item) => ({
+    ...item,
+    productName: item.productSnapshot?.name,
+    productImage: item.productSnapshot?.imageUrl,
+    variantSelections: item.productSnapshot?.selectedVariants,
+  }));
+
+  return { ...order[0], items: populatedItems };
+}
+
+export async function getOrderByIdOrNumber(identifier: string) {
+  const cleanId = identifier.trim();
+  const conditions = [isNull(orders.deletedAt)];
+  
+  // Try to match UUID first, then fall back to ilike for orderNumber
+  const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (uuidRegex.test(cleanId)) {
+    conditions.push(eq(orders.id, cleanId));
+  } else {
+    conditions.push(ilike(orders.orderNumber, cleanId));
+  }
+
+  const order = await db
+    .select()
+    .from(orders)
+    .where(and(...conditions))
+    .limit(1);
+
+  if (!order.length) return null;
+
+  const items = await db
+    .select()
+    .from(orderItems)
+    .where(eq(orderItems.orderId, order[0].id));
+
+  const populatedItems = items.map((item) => ({
+    ...item,
+    productName: item.productSnapshot?.name,
+    productImage: item.productSnapshot?.imageUrl,
+    variantSelections: item.productSnapshot?.selectedVariants,
+  }));
+
+  return { ...order[0], items: populatedItems };
 }
 
 export async function cancelOrder(orderId: string, userId: string) {
@@ -596,7 +638,17 @@ export async function getAdminOrders({
   offset?: number;
 } = {}) {
   const conditions: any[] = [isNull(orders.deletedAt)];
-  if (status) conditions.push(eq(orders.status, status as typeof orders.$inferSelect["status"]));
+  if (status) {
+    if (status === "active") {
+      conditions.push(inArray(orders.status, ["pending", "confirmed", "processing", "shipped"]));
+    } else if (status === "completed") {
+      conditions.push(eq(orders.status, "delivered"));
+    } else if (status === "cancelled") {
+      conditions.push(inArray(orders.status, ["cancelled", "refunded"]));
+    } else {
+      conditions.push(eq(orders.status, status as any));
+    }
+  }
   if (search) {
     conditions.push(
       or(

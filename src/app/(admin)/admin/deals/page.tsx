@@ -1,14 +1,18 @@
 import { db } from "@/lib/db";
-import { deals, coupons } from "@/lib/db/schema";
-import { desc } from "drizzle-orm";
+import { deals, coupons, categories, products } from "@/lib/db/schema";
+import { desc, eq } from "drizzle-orm";
 import { formatPrice } from "@/lib/utils";
 import { DealFormClient } from "@/components/admin/DealFormClient";
 import { CouponFormClient } from "@/components/admin/CouponFormClient";
 
+export const revalidate = 0; // always fresh for admin dashboard
+
 export default async function AdminDealsPage() {
-  const [allDeals, allCoupons] = await Promise.all([
+  const [allDeals, allCoupons, allCategories, allProducts] = await Promise.all([
     db.select().from(deals).orderBy(desc(deals.createdAt)).limit(50),
     db.select().from(coupons).orderBy(desc(coupons.createdAt)).limit(50),
+    db.select().from(categories).where(eq(categories.isActive, true)),
+    db.select().from(products).where(eq(products.isActive, true)),
   ]);
 
   const now = new Date();
@@ -24,7 +28,7 @@ export default async function AdminDealsPage() {
           <p className="text-muted text-sm mt-1">Create automated sales, bundles, and promo codes</p>
         </div>
         <div className="flex gap-2">
-          <DealFormClient />
+          <DealFormClient categories={allCategories} products={allProducts} />
           <CouponFormClient />
         </div>
       </div>
@@ -69,12 +73,13 @@ export default async function AdminDealsPage() {
                 <th>Schedule</th>
                 <th>Revenue</th>
                 <th>Status</th>
+                <th className="text-right">Action</th>
               </tr>
             </thead>
             <tbody>
               {allDeals.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="text-center py-10 text-muted">
+                  <td colSpan={8} className="text-center py-10 text-muted">
                     No deals yet. Create your first deal above.
                   </td>
                 </tr>
@@ -89,7 +94,19 @@ export default async function AdminDealsPage() {
                       <td className="font-bold text-accent">
                         {d.type === "percentage" ? `${d.value}% OFF` : formatPrice(d.value)}
                       </td>
-                      <td className="text-sm capitalize text-muted">{d.scope}</td>
+                      <td className="text-sm capitalize text-muted">
+                        {d.scope}
+                        {d.scope === "category" && d.categoryId && (
+                          <div className="text-[10px] text-muted-fg font-mono">
+                            Category UUID
+                          </div>
+                        )}
+                        {d.scope === "products" && d.productIds && (
+                          <div className="text-[10px] text-muted-fg font-mono">
+                            {d.productIds.length} Products
+                          </div>
+                        )}
+                      </td>
                       <td className="text-xs text-muted">
                         <div>{d.startsAt.toLocaleDateString()}</div>
                         {d.endsAt && <div>→ {d.endsAt.toLocaleDateString()}</div>}
@@ -102,6 +119,9 @@ export default async function AdminDealsPage() {
                         <span className={isActive ? "pill-delivered" : "pill-pending"}>
                           {isActive ? "Active" : "Inactive"}
                         </span>
+                      </td>
+                      <td className="text-right">
+                        <DealFormClient deal={d as any} categories={allCategories} products={allProducts} />
                       </td>
                     </tr>
                   );
@@ -127,12 +147,13 @@ export default async function AdminDealsPage() {
                 <th>Used / Limit</th>
                 <th>Expires</th>
                 <th>Status</th>
+                <th className="text-right">Action</th>
               </tr>
             </thead>
             <tbody>
               {allCoupons.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="text-center py-10 text-muted">
+                  <td colSpan={7} className="text-center py-10 text-muted">
                     No coupons yet.
                   </td>
                 </tr>
@@ -185,6 +206,9 @@ export default async function AdminDealsPage() {
                             ? "Pro Only"
                             : "Active"}
                         </span>
+                      </td>
+                      <td className="text-right">
+                        <CouponFormClient coupon={c as any} />
                       </td>
                     </tr>
                   );

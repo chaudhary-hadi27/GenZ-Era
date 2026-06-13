@@ -62,7 +62,7 @@ export default async function MembershipPage() {
                 {[
                   { t: "Free Delivery Forever", d: "Zero delivery fees on all future orders", i: "🚚" },
                   { t: "Priority Fulfillment", d: "Orders jump to the front of the queue", i: "⚡" },
-                  { t: "2x Coin Multiplier", d: "Earn double rewards on every purchase", i: "🪙" },
+                  { t: "2x Coin Multiplier", d: "Earn double rewards on every purchase (Get 20 coins per product instead of 10)", i: "🪙" },
                   { t: "Inner Circle Deals", d: "Access to private sales & early drops", i: "🎟️" }
                 ].map((f, i) => (
                   <li key={i} className="flex gap-4">
@@ -78,7 +78,7 @@ export default async function MembershipPage() {
               <div className="mt-12 flex items-end gap-3 translate-y-1">
                 <div>
                   <div className="text-muted text-sm line-through font-bold mb-1 opacity-50">Rs. 2,500</div>
-                  <div className="text-5xl font-black text-main tracking-tighter drop-shadow-xl animate-pulse">Rs. 999</div>
+                  <div className="text-5xl font-black text-main tracking-tighter drop-shadow-xl animate-pulse">Rs. {(settings.membershipFee ?? 999).toLocaleString()}</div>
                 </div>
                 <div className="bg-accent/10 text-accent text-[9px] font-black px-3 py-1 rounded-full mb-1 uppercase tracking-widest border border-accent/20">
                   One-time Fee
@@ -95,7 +95,7 @@ export default async function MembershipPage() {
             <h2 className="text-main font-black text-2xl uppercase tracking-tighter">Submit Your Proof</h2>
             <p className="text-muted text-sm font-medium mt-2">Send payment to one of our accounts and upload the screenshot.</p>
         </div>
-        <MembershipForm methods={paymentMethods} />
+        <MembershipForm methods={paymentMethods} membershipFee={settings.membershipFee ?? 999} />
       </section>
     </div>
   );

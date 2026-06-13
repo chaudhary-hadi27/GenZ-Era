@@ -11,7 +11,7 @@ interface PaymentMethod {
   accountName: string;
 }
 
-export function MembershipForm({ methods }: { methods: PaymentMethod[] }) {
+export function MembershipForm({ methods, membershipFee }: { methods: PaymentMethod[]; membershipFee: number }) {
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [selectedMethod, setSelectedMethod] = useState(methods[0]?.platform || "");
@@ -49,7 +49,7 @@ export function MembershipForm({ methods }: { methods: PaymentMethod[] }) {
           receiptUrl: uploadData.url,
           receiptPublicId: uploadData.publicId,
           paymentMethod: selectedMethod,
-          amount: 999 
+          amount: membershipFee 
         }),
       });
 
@@ -88,7 +88,7 @@ export function MembershipForm({ methods }: { methods: PaymentMethod[] }) {
           <div className="bg-glass border border-border/10 p-8 rounded-[2.5rem] backdrop-blur-sm">
             <h3 className="text-2xl font-black text-main mb-8 flex items-center gap-3">
               <span className="w-10 h-10 rounded-full bg-accent text-on-accent flex items-center justify-center text-sm font-black">1</span>
-              Send Rs. 999
+              Send Rs. {membershipFee.toLocaleString()}
             </h3>
             
             <div className="space-y-4">

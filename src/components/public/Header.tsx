@@ -116,7 +116,7 @@ export function Header({ brandName, logoUrl, accentColor = "#e94560" }: HeaderPr
   const { data: session } = useSession();
   const totalItems = useCartStore((s) => s.getTotalItems());
   const { toggleCart, toggleMobileMenu, isMobileMenuOpen } = useUIStore();
-  
+
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -165,6 +165,7 @@ export function Header({ brandName, logoUrl, accentColor = "#e94560" }: HeaderPr
     { href: "/products", label: "Products" },
     { href: "/products?deals=true", label: "Deals 🔥" },
     { href: "/blog", label: "Blog" },
+    { href: "/track", label: "Track Order" },
     { href: "/contact", label: "Contact" },
   ];
 
@@ -172,10 +173,14 @@ export function Header({ brandName, logoUrl, accentColor = "#e94560" }: HeaderPr
     <>
       <header
         className={cn(
-          "fixed top-0 left-0 right-0 z-40 transition-all duration-300",
-          scrolled ? "header-blur shadow-sm" : "bg-surface border-b border-border"
+          "fixed top-0 left-0 right-0 z-40 transition-all duration-300 border-b border-border/10",
+          scrolled ? "shadow-sm" : ""
         )}
-        style={{ height: "var(--header-h)" }}
+        style={{
+          height: "var(--header-h)",
+          backgroundColor: "var(--header-bg)",
+          color: "var(--header-text)"
+        }}
       >
         <div className="container-pad h-full flex items-center gap-4">
           <Link href="/" className="flex items-center gap-2.5 shrink-0">
@@ -187,12 +192,12 @@ export function Header({ brandName, logoUrl, accentColor = "#e94560" }: HeaderPr
                 {brandName.charAt(0)}
               </div>
             )}
-            <span className="font-display font-bold text-lg text-brand hidden sm:block">{brandName}</span>
+            <span className="font-display font-bold text-lg hidden sm:block" style={{ color: "var(--header-text)" }}>{brandName}</span>
           </Link>
 
           <nav className="hidden lg:flex items-center gap-1 ml-4">
             {navLinks.map((l) => (
-              <Link key={l.href} href={l.href} className="px-3 py-2 text-sm font-medium text-muted rounded-lg hover:text-accent hover:bg-accent/5 transition-all duration-150">
+              <Link key={l.href} href={l.href} className="px-3 py-2 text-sm font-medium rounded-lg opacity-85 hover:opacity-100 hover:bg-accent/5 transition-all duration-150" style={{ color: "var(--header-text)" }}>
                 {l.label}
               </Link>
             ))}
@@ -223,7 +228,7 @@ export function Header({ brandName, logoUrl, accentColor = "#e94560" }: HeaderPr
                   {searchLoading && <span className="text-muted text-xs animate-spin">⏳</span>}
                   <button onClick={() => { setSearchOpen(false); setSearchVal(""); setSearchResults([]); }} className="text-muted hover:text-text text-xs">✕</button>
                 </div>
-                
+
                 {/* Live search results dropdown */}
                 {searchResults.length > 0 && (
                   <div className="absolute top-full mt-1 left-0 right-0 bg-surface border border-border rounded-xl shadow-xl z-50 overflow-hidden max-h-[300px] overflow-y-auto">

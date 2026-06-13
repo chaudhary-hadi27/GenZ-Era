@@ -60,7 +60,7 @@ export function MarketingModules({
         const isCommunity = m.type === "community" || m.id === "whatsapp-community";
 
         // For "Join the 1%" fix URL if it was incorrectly configured as /membership
-        const ctaUrl = m.id === "join-1-percent" ? "/bro" : (m.ctaUrl || "#");
+        const ctaUrl = m.id === "join-1-percent" ? "/membership" : (m.ctaUrl || "#");
 
         return (
           <section 

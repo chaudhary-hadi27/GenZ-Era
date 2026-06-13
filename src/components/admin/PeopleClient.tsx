@@ -219,13 +219,35 @@ export function PeopleClient({
                           </span>
                         </td>
                         <td>
-                          {user.isPro ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-600 border border-amber-200">
-                              👑 PRO
-                            </span>
-                          ) : (
-                            <span className="text-xs text-muted font-medium">Standard</span>
-                          )}
+                          {(() => {
+                            if (user.isPro) {
+                              return (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-600 border border-amber-200">
+                                  👑 PRO
+                                </span>
+                              );
+                            }
+                            const userRequests = requests.filter(r => r.userId === user.id);
+                            if (userRequests.length > 0) {
+                              const latest = [...userRequests].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0];
+                              if (latest.status === "pending") {
+                                return (
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50/50 text-amber-600/80 border border-amber-200/50">
+                                    ⏳ Pending Request
+                                  </span>
+                                );
+                              } else if (latest.status === "rejected") {
+                                return (
+                                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-red-50 text-red-600 border border-red-200">
+                                    ❌ Request Rejected
+                                  </span>
+                                );
+                              }
+                            }
+                            return (
+                              <span className="text-xs text-muted font-medium">Standard</span>
+                            );
+                          })()}
                         </td>
                         <td className="text-xs text-muted font-medium whitespace-nowrap">
                           {user.createdAt ? new Date(user.createdAt).toLocaleDateString() : "N/A"}

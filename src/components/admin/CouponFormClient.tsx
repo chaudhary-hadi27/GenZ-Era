@@ -6,18 +6,40 @@ import { Button } from "@/components/ui/Button";
 import { Input, Select } from "@/components/ui/Input";
 import { shortId } from "@/lib/utils";
 
-export function CouponFormClient() {
+interface Coupon {
+  id: string;
+  code: string;
+  type: string;
+  value: number;
+  minOrderInPaisa: number;
+  usageLimit: number | null;
+  perCustomerLimit: number;
+  expiresAt: string | Date | null;
+  isActive: boolean;
+}
+
+export function CouponFormClient({ coupon }: { coupon?: Coupon }) {
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [success, setSuccess] = useState(false);
+
+  const formatDatetimeLocal = (d?: string | Date | null) => {
+    if (!d) return "";
+    const date = new Date(d);
+    const tzoffset = date.getTimezoneOffset() * 60000;
+    const localISOTime = new Date(date.getTime() - tzoffset).toISOString().slice(0, 16);
+    return localISOTime;
+  };
+
   const [form, setForm] = useState({
-    code: "",
-    type: "percentage",
-    value: "",
-    minOrderRs: "",
-    usageLimit: "",
-    perCustomerLimit: "1",
-    expiresAt: "",
+    code: coupon?.code || "",
+    type: coupon?.type || "percentage",
+    value: coupon ? String(coupon.value) : "",
+    minOrderRs: coupon ? String(coupon.minOrderInPaisa / 100) : "",
+    usageLimit: coupon ? String(coupon.usageLimit ?? "") : "",
+    perCustomerLimit: coupon ? String(coupon.perCustomerLimit) : "1",
+    expiresAt: coupon ? formatDatetimeLocal(coupon.expiresAt) : "",
   });
 
   function set(k: string, v: string) {
@@ -32,55 +54,95 @@ export function CouponFormClient() {
     if (!form.code) return;
     setSaving(true);
     try {
+      const payload = {
+        code: form.code.toUpperCase(),
+        type: form.type,
+        value: Number(form.value || 0),
+        minOrderRs: Number(form.minOrderRs || 0),
+        usageLimit: form.usageLimit ? Number(form.usageLimit) : null,
+        perCustomerLimit: Number(form.perCustomerLimit || 1),
+        expiresAt: form.expiresAt || null,
+        isActive: coupon ? coupon.isActive : true,
+      };
+
       const res = await fetch("/api/coupons", {
-        method: "PUT",
+        method: coupon ? "PATCH" : "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          code: form.code.toUpperCase(),
-          type: form.type,
-          value: Number(form.value || 0),
-          minOrderRs: Number(form.minOrderRs || 0),
-          usageLimit: form.usageLimit ? Number(form.usageLimit) : null,
-          perCustomerLimit: Number(form.perCustomerLimit || 1),
-          expiresAt: form.expiresAt || null,
-        }),
+        body: JSON.stringify(coupon ? { id: coupon.id, ...payload } : payload),
       });
       if (res.ok) {
         setSuccess(true);
-        setTimeout(() => { setSuccess(false); setOpen(false); window.location.reload(); }, 1500);
+        setTimeout(() => {
+          setSuccess(false);
+          setOpen(false);
+          window.location.reload();
+        }, 1500);
       }
     } finally {
       setSaving(false);
     }
   }
 
+  async function handleDelete() {
+    if (!confirm("Are you sure you want to delete this coupon?")) return;
+    setDeleting(true);
+    try {
+      const res = await fetch(`/api/coupons?id=${coupon!.id}`, {
+        method: "DELETE",
+      });
+      if (res.ok) {
+        setOpen(false);
+        window.location.reload();
+      }
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   return (
     <>
-      <Button onClick={() => setOpen(true)} variant="secondary" size="md">
-        🎟️ New Coupon
-      </Button>
+      {coupon ? (
+        <button
+          onClick={() => setOpen(true)}
+          className="text-xs text-brand hover:underline font-bold px-2.5 py-1 rounded bg-surface border border-border"
+        >
+          ✎ Edit
+        </button>
+      ) : (
+        <Button onClick={() => setOpen(true)} variant="secondary" size="md">
+          🎟️ New Coupon
+        </Button>
+      )}
 
-      <Modal isOpen={open} onClose={() => setOpen(false)} title="Create Coupon Code">
+      <Modal
+        isOpen={open}
+        onClose={() => setOpen(false)}
+        title={coupon ? "Edit Coupon Details" : "Create Coupon Code"}
+      >
         {success ? (
           <div className="text-center py-8">
             <div className="text-4xl mb-3">🎟️</div>
-            <p className="font-bold text-brand">Coupon created successfully!</p>
+            <p className="font-bold text-brand">
+              {coupon ? "Coupon updated successfully!" : "Coupon created successfully!"}
+            </p>
           </div>
         ) : (
           <div className="space-y-4">
             {/* Code field */}
             <div>
-              <label className="label">Coupon Code *</label>
-              <div className="flex gap-2">
+              <label className="label text-xs font-bold text-muted-fg">Coupon Code *</label>
+              <div className="flex gap-2 mt-1">
                 <input
                   value={form.code}
                   onChange={(e) => set("code", e.target.value.toUpperCase())}
                   placeholder="SUMMER25"
-                  className="input flex-1 font-mono tracking-widest"
+                  className="input flex-1 font-mono tracking-widest bg-surface border border-border px-3 py-2 rounded-xl text-sm w-full"
                 />
-                <Button onClick={generateCode} variant="secondary" size="sm">
-                  🎲 Random
-                </Button>
+                {!coupon && (
+                  <Button onClick={generateCode} variant="secondary" size="sm">
+                    🎲 Random
+                  </Button>
+                )}
               </div>
             </div>
 
@@ -137,11 +199,25 @@ export function CouponFormClient() {
               />
             </div>
 
-            <div className="flex gap-3 pt-1">
-              <Button onClick={save} loading={saving} variant="primary" fullWidth>
-                💾 Create Coupon
-              </Button>
-              <Button onClick={() => setOpen(false)} variant="secondary">Cancel</Button>
+            <div className="flex gap-3 justify-between items-center pt-2">
+              {coupon && (
+                <Button
+                  onClick={handleDelete}
+                  loading={deleting}
+                  variant="secondary"
+                  className="text-danger border-danger/20 hover:bg-danger/10"
+                >
+                  Delete
+                </Button>
+              )}
+              <div className="flex gap-3 flex-1 justify-end">
+                <Button onClick={() => setOpen(false)} variant="secondary">
+                  Cancel
+                </Button>
+                <Button onClick={save} loading={saving} variant="primary">
+                  {coupon ? "Save Changes" : "💾 Create Coupon"}
+                </Button>
+              </div>
             </div>
           </div>
         )}

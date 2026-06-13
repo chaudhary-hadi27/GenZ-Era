@@ -142,7 +142,7 @@ export default function CartPage() {
   }, [subtotal]);
 
   async function placeOrder() {
-    if (!addr.name || !addr.phone || !addr.address || !addr.city) return;
+    if (!addr.name || !addr.phone || !addr.address || !addr.city || (payment !== "cod" && !receiptFile)) return;
     setPlacing(true);
     try {
       let receiptData = null;
@@ -438,10 +438,16 @@ export default function CartPage() {
               </div>
 
               <div className="pt-6 mt-6 border-t border-border">
+                {payment !== "cod" && !receiptFile && (
+                  <div className="bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold p-4 rounded-xl mb-4 flex items-center gap-2">
+                    <span>⚠️</span>
+                    <span>Please upload your payment receipt to complete your order.</span>
+                  </div>
+                )}
                 <Button
                   onClick={placeOrder}
                   loading={placing}
-                  disabled={!addr.name || !addr.phone || !addr.address || !addr.city}
+                  disabled={!addr.name || !addr.phone || !addr.address || !addr.city || (payment !== "cod" && !receiptFile)}
                   variant="primary"
                   fullWidth
                   size="lg"

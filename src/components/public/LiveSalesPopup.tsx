@@ -6,8 +6,19 @@ import Image from "next/image";
 import Link from "next/link";
 import { formatPrice } from "@/lib/utils";
 
-const NAMES = ["Ahmed", "Fatima", "Ali", "Ayesha", "Usman", "Zainab", "Bilal", "Sara", "Hamza", "Hira", "Tariq", "Sana"];
-const CITIES = ["Karachi", "Lahore", "Islamabad", "Rawalpindi", "Faisalabad", "Multan", "Peshawar", "Quetta", "Sialkot", "Gujranwala"];
+const NAMES = [
+  "Ahmed", "Fatima", "Ali", "Ayesha", "Usman", "Zainab", "Bilal", "Sara", "Hamza", "Hira", 
+  "Tariq", "Sana", "Shahzaib", "Zoya", "Zubair", "Laiba", "Kashif", "Maryam", "Omer", "Hania", 
+  "Saad", "Areeba", "Mustafa", "Amna", "Noman", "Eshal", "Fahad", "Minahil", "Haris", "Alisha",
+  "Imran", "Maham", "Asad", "Khadija", "Salman", "Rimsha", "Yasir", "Sadia", "Zeeshan", "Tayyaba",
+  "Farhan", "Rida", "Junaid", "Dua"
+];
+const CITIES = [
+  "Karachi", "Lahore", "Islamabad", "Rawalpindi", "Faisalabad", "Multan", "Peshawar", "Quetta", 
+  "Sialkot", "Gujranwala", "Hyderabad", "Bahawalpur", "Sargodha", "Sukkur", "Jhang", "Sheikhupura", 
+  "Larkana", "Gujrat", "Mardan", "Kasur", "Rahim Yar Khan", "Sahiwal", "Okara", "Wah Cantt", 
+  "Dera Ghazi Khan", "Mirpur"
+];
 const TIMES = ["Just now", "2 minutes ago", "5 minutes ago", "12 minutes ago", "1 hour ago", "15 minutes ago", "Yesterday"];
 
 type Product = {
@@ -107,7 +118,7 @@ export function LiveSalesPopup() {
       {/* Sale Info */}
       <div className="flex-1 min-w-0 pr-4 sm:pr-8">
         <p className="text-[9px] sm:text-[10px] text-muted font-semibold mb-0.5">
-          <span className="font-bold text-text">{currentSale.name}</span> <span className="hidden sm:inline">from {currentSale.city}</span> just bought
+          <span className="font-bold text-text">{currentSale.name}</span> from {currentSale.city} just bought
         </p>
         <Link href={`/products/${currentSale.product.slug}`} className="text-[10px] sm:text-xs font-bold text-brand hover:text-accent transition-colors line-clamp-1">
           {currentSale.product.name}

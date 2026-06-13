@@ -37,6 +37,10 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const parsed = OrderSchema.extend({ useCoins: z.boolean().optional() }).parse(body);
 
+    if (parsed.paymentMethod !== "cod" && !parsed.paymentReceiptUrl) {
+      return NextResponse.json({ error: "Payment receipt is required for digital payments" }, { status: 400 });
+    }
+
     // Fetch products and compute prices server-side (never trust client prices)
     const productRows = await Promise.all(
       parsed.items.map((item) => getProductById(item.productId))
@@ -138,7 +142,7 @@ export async function POST(req: NextRequest) {
       notes: parsed.notes,
     });
 
-    // Award coins: 1 coin per Rs. 100 spent (2x for Pro users)
+    // Award coins: 10 coins per product item (20 for Pro members)
     if (userId) {
       const { addCoins } = await import("@/lib/db/queries");
       const dbUser = await db.query.users.findFirst({
@@ -147,8 +151,8 @@ export async function POST(req: NextRequest) {
       });
       const isPro = dbUser?.isPro || false;
       
-      let coinsEarned = Math.floor(totalInPaisa / 10000); 
-      if (isPro) coinsEarned *= 2;
+      const totalQuantity = parsed.items.reduce((sum, item) => sum + item.quantity, 0);
+      const coinsEarned = totalQuantity * (isPro ? 20 : 10);
       
       if (coinsEarned > 0) {
         await addCoins(userId, coinsEarned, "order_reward", order.id);

@@ -14,22 +14,65 @@ const DEAL_TYPES = [
   { value: "free_shipping", label: "Free Shipping", icon: "🚚", desc: "On qualifying orders" },
 ];
 
-export function DealFormClient() {
+interface Deal {
+  id: string;
+  name: string;
+  type: string;
+  scope: string;
+  value: number;
+  minOrderInPaisa: number;
+  startsAt: string | Date;
+  endsAt: string | Date | null;
+  categoryId: string | null;
+  productIds: string[] | null;
+  isActive: boolean;
+}
+
+interface Category {
+  id: string;
+  name: string;
+}
+
+interface Product {
+  id: string;
+  name: string;
+}
+
+export function DealFormClient({
+  deal,
+  categories = [],
+  products = [],
+}: {
+  deal?: Deal;
+  categories?: Category[];
+  products?: Product[];
+}) {
   const [open, setOpen] = useState(false);
-  const [dealType, setDealType] = useState("percentage");
+  const [dealType, setDealType] = useState(deal?.type || "percentage");
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [success, setSuccess] = useState(false);
 
+  const formatDatetimeLocal = (d?: string | Date | null) => {
+    if (!d) return "";
+    const date = new Date(d);
+    const tzoffset = date.getTimezoneOffset() * 60000;
+    const localISOTime = new Date(date.getTime() - tzoffset).toISOString().slice(0, 16);
+    return localISOTime;
+  };
+
   const [form, setForm] = useState({
-    name: "",
-    value: "",
-    scope: "all",
-    minOrderRs: "",
-    startsAt: "",
-    endsAt: "",
+    name: deal?.name || "",
+    value: deal ? String(deal.type === "fixed" ? deal.value / 100 : deal.value) : "",
+    scope: deal?.scope || "all",
+    minOrderRs: deal ? String(deal.minOrderInPaisa / 100) : "",
+    startsAt: deal ? formatDatetimeLocal(deal.startsAt) : "",
+    endsAt: deal ? formatDatetimeLocal(deal.endsAt) : "",
+    categoryId: deal?.categoryId || "",
+    productIds: deal?.productIds || [],
   });
 
-  function set(k: string, v: string) {
+  function set(k: string, v: any) {
     setForm((prev) => ({ ...prev, [k]: v }));
   }
 
@@ -37,40 +80,80 @@ export function DealFormClient() {
     if (!form.name || !form.startsAt) return;
     setSaving(true);
     try {
+      const payload = {
+        name: form.name,
+        type: dealType,
+        value: Number(form.value) * (dealType === "fixed" ? 100 : 1), // fixed → paisa
+        scope: form.scope,
+        minOrderInPaisa: Number(form.minOrderRs || 0) * 100,
+        startsAt: new Date(form.startsAt).toISOString(),
+        endsAt: form.endsAt ? new Date(form.endsAt).toISOString() : null,
+        categoryId: form.scope === "category" ? form.categoryId || null : null,
+        productIds: form.scope === "products" ? form.productIds : [],
+        isActive: deal ? deal.isActive : true,
+      };
+
       const res = await fetch("/api/deals", {
-        method: "POST",
+        method: deal ? "PATCH" : "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: form.name,
-          type: dealType,
-          value: Number(form.value) * (dealType === "fixed" ? 100 : 1), // fixed → paisa
-          scope: form.scope,
-          minOrderInPaisa: Number(form.minOrderRs || 0) * 100,
-          startsAt: form.startsAt,
-          endsAt: form.endsAt || null,
-          isActive: true,
-        }),
+        body: JSON.stringify(deal ? { id: deal.id, ...payload } : payload),
       });
       if (res.ok) {
         setSuccess(true);
-        setTimeout(() => { setSuccess(false); setOpen(false); window.location.reload(); }, 1500);
+        setTimeout(() => {
+          setSuccess(false);
+          setOpen(false);
+          window.location.reload();
+        }, 1500);
       }
     } finally {
       setSaving(false);
     }
   }
 
+  async function handleDelete() {
+    if (!confirm("Are you sure you want to delete this deal?")) return;
+    setDeleting(true);
+    try {
+      const res = await fetch(`/api/deals?id=${deal!.id}`, {
+        method: "DELETE",
+      });
+      if (res.ok) {
+        setOpen(false);
+        window.location.reload();
+      }
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   return (
     <>
-      <Button onClick={() => setOpen(true)} variant="primary" size="md">
-        ⚡ New Deal
-      </Button>
+      {deal ? (
+        <button
+          onClick={() => setOpen(true)}
+          className="text-xs text-brand hover:underline font-bold px-2.5 py-1 rounded bg-surface border border-border"
+        >
+          ✎ Edit
+        </button>
+      ) : (
+        <Button onClick={() => setOpen(true)} variant="primary" size="md">
+          ⚡ New Deal
+        </Button>
+      )}
 
-      <Modal isOpen={open} onClose={() => setOpen(false)} title="Create New Deal" size="lg">
+      <Modal
+        isOpen={open}
+        onClose={() => setOpen(false)}
+        title={deal ? "Edit Deal Details" : "Create New Deal"}
+        size="lg"
+      >
         {success ? (
           <div className="text-center py-8">
             <div className="text-4xl mb-3">🚀</div>
-            <p className="font-bold text-brand">Deal created! It will activate automatically on schedule.</p>
+            <p className="font-bold text-brand">
+              {deal ? "Deal updated successfully!" : "Deal created! It will activate automatically on schedule."}
+            </p>
           </div>
         ) : (
           <div className="space-y-5">
@@ -137,6 +220,57 @@ export function DealFormClient() {
                 placeholder="0 = no minimum"
               />
 
+              {form.scope === "category" && (
+                <div className="col-span-2">
+                  <label className="label text-xs font-bold text-muted-fg">Select Category *</label>
+                  <select
+                    className="select mt-1 w-full border border-border p-2 rounded-xl text-sm bg-surface"
+                    value={form.categoryId}
+                    onChange={(e) => set("categoryId", e.target.value)}
+                  >
+                    <option value="">-- Choose Category --</option>
+                    {categories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {form.scope === "products" && (
+                <div className="col-span-2 space-y-2">
+                  <label className="label text-xs font-bold text-muted-fg">Select Products *</label>
+                  <div className="max-h-40 overflow-y-auto border border-border rounded-xl p-3 bg-surface space-y-2">
+                    {products.map((p) => {
+                      const checked = form.productIds.includes(p.id);
+                      return (
+                        <label
+                          key={p.id}
+                          className="flex items-center gap-2 text-xs font-semibold text-text cursor-pointer hover:bg-muted/30 p-1 rounded"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={(e) => {
+                              if (e.target.checked) {
+                                setForm((prev) => ({ ...prev, productIds: [...prev.productIds, p.id] }));
+                              } else {
+                                setForm((prev) => ({
+                                  ...prev,
+                                  productIds: prev.productIds.filter((id) => id !== p.id),
+                                }));
+                              }
+                            }}
+                          />
+                          {p.name}
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               <Input
                 label="Start Date & Time *"
                 type="datetime-local"
@@ -156,16 +290,33 @@ export function DealFormClient() {
             <div className="flex items-start gap-3 bg-success/5 border border-success/20 rounded-xl p-3">
               <span className="text-lg shrink-0">🤖</span>
               <p className="text-xs text-text">
-                <strong>Auto-scheduled:</strong> This deal will activate and deactivate automatically at the times you set. No manual toggling needed.
+                <strong>Auto-scheduled:</strong> This deal will activate and deactivate automatically at the times you
+                set. No manual toggling needed.
               </p>
-              <span className="text-[10px] font-bold text-success bg-success/10 px-2 py-0.5 rounded-full shrink-0">AUTOMATED</span>
+              <span className="text-[10px] font-bold text-success bg-success/10 px-2 py-0.5 rounded-full shrink-0">
+                AUTOMATED
+              </span>
             </div>
 
-            <div className="flex gap-3">
-              <Button onClick={save} loading={saving} variant="primary" fullWidth>
-                ⚡ Launch Deal
-              </Button>
-              <Button onClick={() => setOpen(false)} variant="secondary">Cancel</Button>
+            <div className="flex gap-3 justify-between items-center">
+              {deal && (
+                <Button
+                  onClick={handleDelete}
+                  loading={deleting}
+                  variant="secondary"
+                  className="text-danger border-danger/20 hover:bg-danger/10"
+                >
+                  Delete
+                </Button>
+              )}
+              <div className="flex gap-3 flex-1 justify-end">
+                <Button onClick={() => setOpen(false)} variant="secondary">
+                  Cancel
+                </Button>
+                <Button onClick={save} loading={saving} variant="primary">
+                  {deal ? "Save Changes" : "⚡ Launch Deal"}
+                </Button>
+              </div>
             </div>
           </div>
         )}

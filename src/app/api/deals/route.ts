@@ -15,8 +15,8 @@ const DealSchema = z.object({
   type: z.enum(["percentage", "fixed", "buy_x_get_y", "bundle", "free_shipping"]),
   scope: z.enum(["all", "category", "products", "combo"]).default("all"),
   value: z.number().int().min(0).default(0),
-  buyQuantity: z.number().int().positive().optional(),
-  getQuantity: z.number().int().positive().optional(),
+  buyQuantity: z.number().int().positive().optional().nullable(),
+  getQuantity: z.number().int().positive().optional().nullable(),
   minOrderInPaisa: z.number().int().min(0).default(0),
   categoryId: z.string().uuid().nullable().optional(),
   productIds: z.array(z.string().uuid()).default([]),
@@ -67,8 +67,50 @@ export async function PATCH(req: NextRequest) {
   if (!session || session.user?.role !== "admin") {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  const { id, isActive } = await req.json();
-  await db.update(deals).set({ isActive }).where(eq(deals.id, id));
-  revalidatePath("/", "layout");
-  return NextResponse.json({ ok: true });
+  try {
+    const body = await req.json();
+    const { id, ...rest } = body;
+    if (!id) {
+      return NextResponse.json({ error: "Missing deal ID" }, { status: 400 });
+    }
+
+    if (Object.keys(rest).length > 1) {
+      const parsed = DealSchema.partial().parse(rest);
+      const updateData: any = { ...parsed };
+      if (parsed.startsAt) updateData.startsAt = new Date(parsed.startsAt);
+      if (parsed.endsAt !== undefined) updateData.endsAt = parsed.endsAt ? new Date(parsed.endsAt) : null;
+
+      await db.update(deals).set(updateData).where(eq(deals.id, id));
+    } else {
+      if (rest.isActive !== undefined) {
+        await db.update(deals).set({ isActive: rest.isActive }).where(eq(deals.id, id));
+      }
+    }
+    revalidatePath("/", "layout");
+    return NextResponse.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    return NextResponse.json({ error: "Failed to update deal" }, { status: 500 });
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  const session = await getServerSession(authOptions);
+  // @ts-expect-error
+  if (!session || session.user?.role !== "admin") {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  try {
+    const { searchParams } = new URL(req.url);
+    const id = searchParams.get("id");
+    if (!id) {
+      return NextResponse.json({ error: "Missing deal ID" }, { status: 400 });
+    }
+    await db.delete(deals).where(eq(deals.id, id));
+    revalidatePath("/", "layout");
+    return NextResponse.json({ ok: true });
+  } catch (e) {
+    console.error(e);
+    return NextResponse.json({ error: "Failed to delete deal" }, { status: 500 });
+  }
 }

@@ -16,7 +16,7 @@ export default async function AdminRecordsPage({
   searchParams: Promise<{ status?: string; search?: string }>;
 }) {
   const params = await searchParams;
-  const status = params?.status;
+  const status = params?.status || "pending";
   const search = params?.search;
 
   const [revenue, ordersResult, topProducts] = await Promise.all([
@@ -33,62 +33,6 @@ export default async function AdminRecordsPage({
       .orderBy(desc(products.totalSales))
       .limit(5),
   ]);
-
-  let aiAdvice = [
-    (topProducts[0]?.totalSales ?? 0) < 5
-      ? `📦 "${topProducts[0]?.name ?? "Top Product"}" has low sales. Try adding a flash deal or lowering the price slightly.`
-      : `🔥 "${topProducts[0]?.name ?? "Top Product"}" is your best seller — make sure stock is always replenished.`,
-    revenue.week.count < 10
-      ? "📣 Sales are slow this week. Consider activating a coupon code or running a social media promotion."
-      : "📈 Great week! Your conversion rate is healthy. Keep promoting your top-viewed products.",
-    "💡 Products with a 'compare-at price' shown sell 23% more than those without price anchoring.",
-  ];
-
-  try {
-    const groqKey = process.env.GROQ_API_KEY;
-    if (groqKey) {
-      const statsContext = `
-      Revenue Today: PKR ${revenue.today.total / 100} (${revenue.today.count} orders)
-      Revenue This Week: PKR ${revenue.week.total / 100} (${revenue.week.count} orders)
-      Revenue This Month: PKR ${revenue.month.total / 100} (${revenue.month.count} orders)
-      Top 5 Products by Sales:
-      ${topProducts.map(p => `- ${p.name}: ${p.totalSales} sold (Price: PKR ${p.priceInPaisa / 100})`).join('\n')}
-      `;
-
-      const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${groqKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          model: "llama-3.3-70b-versatile",
-          messages: [
-            {
-              role: "system",
-              content: "You are an expert e-commerce business advisor. Analyze the provided sales data and return exactly 3 actionable, specific business advice sentences for the store owner. Return ONLY 3 separate lines. Do not use markdown lists. Start each line with an appropriate emoji. Use Pakistani context and keep sentences short.",
-            },
-            { role: "user", content: statsContext },
-          ],
-          max_tokens: 300,
-          temperature: 0.7,
-        }),
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        const content = data.choices?.[0]?.message?.content;
-        if (content) {
-          const lines = content.split('\n').map((l: string) => l.trim().replace(/^[-*]\s*/, '')).filter(Boolean);
-          if (lines.length >= 3) {
-            aiAdvice = lines.slice(0, 3);
-          }
-        }
-      }
-    }
-  } catch (err) {
-    console.error("Groq AI Advice Error:", err);
-  }
 
   return (
     <div className="p-4 md:p-8 space-y-6 md:space-y-8">
@@ -122,56 +66,34 @@ export default async function AdminRecordsPage({
         ))}
       </div>
 
-      <div className="grid lg:grid-cols-3 gap-6">
-        {/* Top Products */}
-        <div className="card">
-          <h2 className="font-bold text-base text-brand mb-4">🏆 Top Products</h2>
-          <div className="space-y-3">
-            {topProducts.length === 0 ? (
-              <p className="text-sm text-muted">No sales data yet.</p>
-            ) : (
-              topProducts.map((p, i) => (
-                <div key={p.id} className="flex items-center gap-3">
-                  <span className={`font-display font-bold text-lg w-6 ${i < 3 ? "text-accent" : "text-muted"}`}>{i + 1}</span>
-                  <div className="flex-1 min-w-0">
-                    <div className="text-sm font-semibold truncate">{p.name}</div>
-                    <div className="text-xs text-muted">{p.totalSales} units sold</div>
-                  </div>
-                  <div className="text-sm font-bold text-success">
-                    {formatPrice(p.priceInPaisa * p.totalSales)}
-                  </div>
+      {/* Top Products */}
+      <div className="card">
+        <h2 className="font-bold text-base text-brand mb-4 flex items-center gap-2">
+          <span>🏆</span> Top Selling Products
+        </h2>
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-4">
+          {topProducts.length === 0 ? (
+            <p className="text-sm text-muted col-span-full">No sales data yet.</p>
+          ) : (
+            topProducts.map((p, i) => (
+              <div key={p.id} className="flex flex-col bg-surface p-4 rounded-2xl border border-border/60 relative overflow-hidden group">
+                <div className="absolute top-2 right-2 w-6 h-6 rounded-full bg-accent/10 text-accent flex items-center justify-center font-display font-black text-xs">
+                  {i + 1}
                 </div>
-              ))
-            )}
-          </div>
-        </div>
-
-        {/* AI Sales Advice */}
-        <div className="lg:col-span-2 rounded-2xl overflow-hidden"
-          style={{ background: "linear-gradient(135deg, #0f0f1a, #1a1a2e)" }}>
-          <div className="p-6">
-            <div className="flex items-center gap-2 mb-3">
-              <span className="text-2xl">🤖</span>
-              <h2 className="font-display font-bold text-white text-base">AI Sales Advice — This Week</h2>
-            </div>
-            <div className="space-y-3">
-              {aiAdvice.map((tip, i) => (
-                <div key={i} className="flex gap-2.5 bg-white/5 rounded-xl p-3">
-                  <span className="text-white/40 text-xs font-bold w-4 shrink-0 mt-0.5">{i + 1}</span>
-                  <p className="text-white/70 text-sm leading-relaxed">{tip}</p>
+                <div className="text-sm font-bold truncate mt-2 pr-6">{p.name}</div>
+                <div className="text-xs text-muted mt-1">{p.totalSales} units sold</div>
+                <div className="text-sm font-black text-success mt-4">
+                  {formatPrice(p.priceInPaisa * p.totalSales)}
                 </div>
-              ))}
-            </div>
-          </div>
+              </div>
+            ))
+          )}
         </div>
       </div>
 
       {/* Orders table */}
       <div className="card p-0 overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-b border-border">
-          <h2 className="font-bold text-base text-brand">All Orders</h2>
-          <RecordsControls />
-        </div>
+        <RecordsControls />
         <div className="overflow-x-auto">
           <table className="data-table">
             <thead>
