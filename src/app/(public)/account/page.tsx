@@ -9,6 +9,7 @@ import { formatPrice, getCoverImage } from "@/lib/utils";
 import Link from "next/link";
 import Image from "next/image";
 import { OrderDetailClient } from "@/components/public/OrderDetailClient";
+import { UserNotifications } from "@/components/public/UserNotifications";
 
 export default async function AccountPage() {
   const session = await getServerSession(authOptions);
@@ -84,7 +85,7 @@ export default async function AccountPage() {
               </Link>
             )}
           </div>
-          
+
           {orders.length === 0 ? (
             <div className="card text-center py-12">
               <div className="text-4xl mb-3">📦</div>
@@ -104,11 +105,10 @@ export default async function AccountPage() {
                     </div>
                     <div className="text-right">
                       <div className="font-bold text-brand">{formatPrice(o.totalInPaisa)}</div>
-                      <div className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full inline-block mt-1 ${
-                        o.status === "delivered" ? "bg-green-100 text-green-700" :
-                        o.status === "cancelled" ? "bg-red-100 text-red-700" :
-                        "bg-accent/10 text-accent"
-                      }`}>
+                      <div className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full inline-block mt-1 ${o.status === "delivered" ? "bg-green-100 text-green-700" :
+                          o.status === "cancelled" ? "bg-red-100 text-red-700" :
+                            "bg-accent/10 text-accent"
+                        }`}>
                         {o.status}
                       </div>
                     </div>
@@ -203,6 +203,7 @@ export default async function AccountPage() {
                     </span>
                   </div>
                 ))}
+                <UserNotifications />
               </div>
             )}
           </div>

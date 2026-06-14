@@ -1,30 +1,56 @@
+// /api/users/notify/route.ts
+// Sends a warning notification that appears in the user's account
+
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { notifications } from "@/lib/db/schema";
 
 export async function POST(req: NextRequest) {
-  const session = await getServerSession(authOptions);
-  // @ts-expect-error
-  if (!session || session.user?.role !== "admin") {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
   try {
+    const session = await getServerSession(authOptions);
+    if (!session?.user || session.user.role !== "admin") {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
     const { userId, type } = await req.json();
-    
-    if (!userId || !type) {
-      return NextResponse.json({ error: "userId and type required" }, { status: 400 });
-    }
 
-    if (type === "pro_unpaid") {
-      // In a real app we'd trigger an email or SMS or push notification here.
-      // For this implementation, we just mock the success of sending the notification.
-      console.log(`[NOTIFICATION] Sent 'Pro Unpaid' warning to user ${userId}`);
-    }
+    const messages: Record<string, { title: string; body: string }> = {
+      pro_unpaid: {
+        title: "⚠️ Membership Payment Required",
+        body: "Your Pro membership payment could not be verified. Please submit a valid payment receipt to avoid losing your Pro benefits. Contact support if you believe this is an error.",
+      },
+      account_warning: {
+        title: "⚠️ Account Warning",
+        body: "Your account has received a warning from our team. Please review our community guidelines. Continued violations may result in account suspension.",
+      },
+      payment_failed: {
+        title: "💳 Payment Issue Detected",
+        body: "We noticed an issue with a recent payment. Please update your payment information or contact support.",
+      },
+    };
 
-    return NextResponse.json({ success: true, message: "Notification sent successfully" });
+    const msg = messages[type] || {
+      title: "⚠️ Admin Notice",
+      body: "You have received a notice from the admin team. Please check your account.",
+    };
+
+    // Insert notification into DB — shown in user's account notifications panel
+    await db.insert(notifications).values({
+      userId,
+      type: "warning",
+      title: msg.title,
+      body: msg.body,
+      isRead: false,
+      createdAt: new Date(),
+    });
+
+    return NextResponse.json({ success: true });
   } catch (error) {
-    console.error("NOTIFICATION_ERROR:", error);
-    return NextResponse.json({ error: "Failed to send notification" }, { status: 500 });
+    console.error("Notify error:", error);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
+
+

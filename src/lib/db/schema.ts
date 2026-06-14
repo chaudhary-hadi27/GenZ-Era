@@ -95,6 +95,7 @@ export const orderSourceEnum = pgEnum("order_source", [
   "walkin",
 ]);
 
+
 // ─── USERS ────────────────────────────────────────────────────────────────────
 
 export const users = pgTable(
@@ -221,7 +222,7 @@ export const brandSettings = pgTable("brand_settings", {
   // PWA settings
   pwaEnabled: boolean("pwa_enabled").notNull().default(true),
   pwaInstallDelaySec: smallint("pwa_install_delay_sec").notNull().default(8),
-  
+
   // New features
   whatsappNumber: varchar("whatsapp_number", { length: 20 }),
   whatsappGroupLink: varchar("whatsapp_group_link", { length: 500 }), // Community/Group invite URL
@@ -233,18 +234,18 @@ export const brandSettings = pgTable("brand_settings", {
   heroTestimonial: jsonb("hero_testimonial")
     .$type<{ text: string; author: string; rating: number }>()
     .default(sql`'{"text": "Absolutely amazing quality! Delivered within the same day. This is the only place I shop from now.", "author": "Fatima, Karachi", "rating": 5}'::jsonb`),
-  
+
   heroProductConfig: jsonb("hero_product_config")
     .$type<{ scale: number; x: number; y: number; blur?: number }>()
     .default(sql`'{"scale": 1, "x": 0, "y": 0, "blur": 0}'::jsonb`),
 
-  
+
   // Manual Payment Credentials (JazzCash, EasyPaisa, SadaPay, etc.)
   paymentCredentials: jsonb("payment_credentials")
     .notNull()
     .$type<Array<{ platform: string; accountNumber: string; accountName: string }>>()
     .default(sql`'[]'::jsonb`),
-  
+
   // Dynamic marketing blocks (Bro Membership, Seasonal promos, etc.)
   marketingModules: jsonb("marketing_modules")
     .notNull()
@@ -798,7 +799,7 @@ export const membershipRequests = pgTable(
     receiptUrl: varchar("receipt_url", { length: 500 }).notNull(),
     receiptPublicId: varchar("receipt_public_id", { length: 255 }).notNull(),
     paymentMethod: varchar("payment_method", { length: 50 }).notNull(), // e.g., "jazzcash", "bank"
-    amount: integer("amount").notNull().default(999), 
+    amount: integer("amount").notNull().default(999),
     status: membershipStatusEnum("status").notNull().default("pending"),
     adminNotes: text("admin_notes"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
@@ -822,6 +823,8 @@ export const usersRelations = relations(users, ({ many }) => ({
   reviews: many(reviews),
   wishlists: many(wishlists),
   coinTransactions: many(coinTransactions),
+  notifications: many(notifications),
+
 }));
 
 export const accountsRelations = relations(accounts, ({ one }) => ({
@@ -951,25 +954,25 @@ export const blogPosts = pgTable(
     slug: varchar("slug", { length: 220 }).notNull(),
     excerpt: varchar("excerpt", { length: 500 }),
     content: text("content"), // rich HTML content
-    
+
     // Media
     coverImageUrl: varchar("cover_image_url", { length: 500 }),
     coverImagePublicId: varchar("cover_image_public_id", { length: 255 }),
-    
+
     // Author
     authorName: varchar("author_name", { length: 150 }).notNull().default("ShopOS Editorial"),
-    
+
     // SEO
     metaTitle: varchar("meta_title", { length: 200 }),
     metaDescription: varchar("meta_description", { length: 320 }),
     tags: jsonb("tags")
       .$type<string[]>()
       .default(sql`'[]'::jsonb`),
-      
+
     // State
     isPublished: boolean("is_published").notNull().default(false),
     publishedAt: timestamp("published_at"),
-    
+
     createdAt: timestamp("created_at").notNull().defaultNow(),
     updatedAt: timestamp("updated_at")
       .notNull()
@@ -981,6 +984,29 @@ export const blogPosts = pgTable(
     publishedIdx: index("blog_posts_published_idx").on(t.isPublished, t.publishedAt),
   })
 );
+
+// ─── NOTIFICATIONS ────────────────────────────────────────────────────────────
+export const notifications = pgTable(
+  "notifications",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    type: varchar("type", { length: 50 }).notNull().default("warning"),
+    title: varchar("title", { length: 200 }).notNull(),
+    body: text("body").notNull(),
+    isRead: boolean("is_read").notNull().default(false),
+    createdAt: timestamp("created_at").notNull().defaultNow(),
+  },
+  (t) => ({
+    userIdx: index("notifications_user_idx").on(t.userId, t.createdAt),
+    readIdx: index("notifications_read_idx").on(t.userId, t.isRead),
+  })
+);
+
+export type Notification = typeof notifications.$inferSelect;
+
 
 // ─── TYPE EXPORTS ─────────────────────────────────────────────────────────────
 
