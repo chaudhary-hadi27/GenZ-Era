@@ -1,41 +1,49 @@
-import { NextResponse } from "next/server";
+// PATH: src/app/api/membership/approve/route.ts
+
+import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { membershipRequests, users } from "@/lib/db/schema";
+import { users, membershipRequests } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
 
-export async function POST(req: Request) {
-  const session = await getServerSession(authOptions);
-  // @ts-expect-error
-  if (session?.user?.role !== "admin") {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  const { requestId, userId, action } = await req.json();
-
-  if (!requestId || !userId || !action) {
-    return NextResponse.json({ error: "Missing data" }, { status: 400 });
-  }
-
+export async function POST(req: NextRequest) {
   try {
-    // 1. Update the request status
+    const session = await getServerSession(authOptions);
+    if (!session?.user || (session.user as any).role !== "admin") {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const { requestId, userId, action, durationMonths } = await req.json();
+
+    if (!requestId || !userId || !["approved", "rejected"].includes(action)) {
+      return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+    }
+
+    // Update request status
     await db
       .update(membershipRequests)
       .set({ status: action, updatedAt: new Date() })
       .where(eq(membershipRequests.id, requestId));
 
-    // 2. If approved, update the user to be PRO
     if (action === "approved") {
+      // Calculate expiry: durationMonths from now
+      const proExpiresAt = new Date();
+      proExpiresAt.setMonth(proExpiresAt.getMonth() + (durationMonths ?? 1));
+
       await db
         .update(users)
-        .set({ isPro: true })
+        .set({
+          isPro: true,
+          proExpiresAt,
+          proGrantedAt: new Date(),
+        })
         .where(eq(users.id, userId));
     }
 
     return NextResponse.json({ success: true });
   } catch (error) {
-    console.error("FAILED_MEMBERSHIP_ACTION:", error);
-    return NextResponse.json({ error: "Internal error" }, { status: 500 });
+    console.error("Membership approve error:", error);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

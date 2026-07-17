@@ -58,7 +58,7 @@ export function Footer({ settings }: FooterProps) {
 
   return (
     <footer
-      className="border-t border-border pb-14 lg:pb-0"
+      className="border-t border-border pb-20 sm:pb-14 lg:pb-0"
       style={{
         backgroundColor: "var(--footer-bg)",
         color: "var(--footer-text)",
@@ -70,47 +70,47 @@ export function Footer({ settings }: FooterProps) {
         "--brand": "var(--footer-text)"
       }}
     >
-      <div className="container-pad py-8 sm:py-12">
-        {/* Main grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 sm:gap-10 mb-10">
+      <div className="container-pad py-6 sm:py-10 lg:py-12">
+        {/* Main grid — 2 columns on mobile, 4 on desktop */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-5 sm:gap-x-6 sm:gap-y-8 lg:gap-10 mb-6 sm:mb-10">
 
-          {/* Brand column */}
-          <div>
-            <div className="flex items-center gap-2.5 mb-4">
+          {/* Brand column — full width on mobile, first column on desktop */}
+          <div className="col-span-2 lg:col-span-1">
+            <div className="flex items-center gap-2 mb-2 sm:mb-4">
               {settings.logoUrl ? (
                 <Image
                   src={settings.logoUrl}
                   alt={settings.name}
-                  width={32}
-                  height={32}
-                  className="rounded-lg object-contain"
+                  width={28}
+                  height={28}
+                  className="rounded-lg object-contain sm:w-8 sm:h-8"
                 />
               ) : (
                 <div
-                  className="w-8 h-8 rounded-lg flex items-center justify-center text-white font-bold text-sm"
+                  className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg flex items-center justify-center text-white font-bold text-sm"
                   style={{ background: "linear-gradient(135deg, #e94560, #ff6b35)" }}
                 >
                   {settings.name.charAt(0)}
                 </div>
               )}
-              <span className="font-display font-bold text-lg text-brand">
+              <span className="font-display font-bold text-base sm:text-lg text-brand">
                 {settings.name}
               </span>
             </div>
-            <p className="text-sm leading-relaxed mb-5">
+            <p className="text-xs sm:text-sm leading-relaxed mb-3 sm:mb-5 max-w-xs">
               Pakistan&apos;s trusted online store. Quality products, fast delivery, and unbeatable prices.
             </p>
 
             {/* Social links */}
             {socialLinks.length > 0 && (
-              <div className="flex gap-2 flex-wrap">
+              <div className="flex gap-1.5 sm:gap-2 flex-wrap">
                 {socialLinks.map((s, i) => (
                   <a
                     key={i}
                     href={buildSocialUrl(s.platform, s.url)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-9 h-9 rounded-xl bg-surface hover:bg-glass hover:text-text transition-colors flex items-center justify-center text-base border border-border"
+                    className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl bg-surface hover:bg-glass hover:text-text transition-colors flex items-center justify-center text-sm sm:text-base border border-border"
                     title={s.label || s.platform}
                   >
                     {PLATFORM_ICONS[s.platform.toLowerCase()] ?? "🌐"}
@@ -122,11 +122,11 @@ export function Footer({ settings }: FooterProps) {
                     href={l.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="w-9 h-9 rounded-xl bg-surface hover:bg-glass hover:text-text transition-colors flex items-center justify-center text-base border border-border"
+                    className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg sm:rounded-xl bg-surface hover:bg-glass hover:text-text transition-colors flex items-center justify-center text-sm sm:text-base border border-border"
                     title={l.label}
                   >
                     {l.iconUrl ? (
-                      <Image src={l.iconUrl} alt={l.label} width={20} height={20} />
+                      <Image src={l.iconUrl} alt={l.label} width={18} height={18} />
                     ) : (
                       "🔗"
                     )}
@@ -138,10 +138,10 @@ export function Footer({ settings }: FooterProps) {
 
           {/* Quick Links */}
           <div>
-            <h4 className="font-display font-semibold text-brand text-sm mb-4 uppercase tracking-wider">
+            <h4 className="font-display font-semibold text-brand text-xs sm:text-sm mb-2 sm:mb-4 uppercase tracking-wider">
               Quick Links
             </h4>
-            <ul className="space-y-2.5">
+            <ul className="space-y-1.5 sm:space-y-2.5">
               {[
                 { href: "/", label: "Home" },
                 { href: "/products", label: "All Products" },
@@ -151,7 +151,7 @@ export function Footer({ settings }: FooterProps) {
                 <li key={l.href}>
                   <Link
                     href={l.href}
-                    className="text-sm text-muted hover:text-brand transition-colors hover:translate-x-1 inline-block"
+                    className="text-xs sm:text-sm text-muted hover:text-brand transition-colors hover:translate-x-1 inline-block"
                   >
                     {l.label}
                   </Link>
@@ -162,10 +162,10 @@ export function Footer({ settings }: FooterProps) {
 
           {/* Customer */}
           <div>
-            <h4 className="font-display font-semibold text-brand text-sm mb-4 uppercase tracking-wider">
+            <h4 className="font-display font-semibold text-brand text-xs sm:text-sm mb-2 sm:mb-4 uppercase tracking-wider">
               Customer
             </h4>
-            <ul className="space-y-2.5">
+            <ul className="space-y-1.5 sm:space-y-2.5">
               {[
                 { href: "/account", label: "My Account" },
                 { href: "/orders", label: "Order History" },
@@ -175,7 +175,7 @@ export function Footer({ settings }: FooterProps) {
                 <li key={i}>
                   <Link
                     href={l.href}
-                    className="text-sm text-muted hover:text-brand transition-colors hover:translate-x-1 inline-block"
+                    className="text-xs sm:text-sm text-muted hover:text-brand transition-colors hover:translate-x-1 inline-block"
                   >
                     {l.label}
                   </Link>
@@ -184,12 +184,12 @@ export function Footer({ settings }: FooterProps) {
             </ul>
           </div>
 
-          {/* Support */}
-          <div>
-            <h4 className="font-display font-semibold text-brand text-sm mb-4 uppercase tracking-wider">
+          {/* Support — spans 2 cols on mobile for trust badges */}
+          <div className="col-span-2 lg:col-span-1">
+            <h4 className="font-display font-semibold text-brand text-xs sm:text-sm mb-2 sm:mb-4 uppercase tracking-wider">
               Support
             </h4>
-            <ul className="space-y-2.5 text-sm">
+            <ul className="space-y-1.5 sm:space-y-2.5 text-xs sm:text-sm">
               {socialLinks.find(
                 (s) => s.platform.toLowerCase() === "whatsapp"
               ) && (
@@ -219,30 +219,30 @@ export function Footer({ settings }: FooterProps) {
               </li>
             </ul>
 
-            {/* Trust badges */}
-            <div className="mt-5 grid grid-cols-2 gap-2">
+            {/* Trust badges — 3 columns on mobile, 2 on desktop */}
+            <div className="mt-3 sm:mt-5 grid grid-cols-3 sm:grid-cols-2 gap-1.5 sm:gap-2">
               {[
-                { icon: <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>, text: "Secure" },
-                { icon: <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" /></svg>, text: "Authentic" },
-                { icon: <svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m13 2-2 10h9l-11 10" /></svg>, text: "Fast Delivery" },
+                { icon: <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></svg>, text: "Secure" },
+                { icon: <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" /></svg>, text: "Authentic" },
+                { icon: <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m13 2-2 10h9l-11 10" /></svg>, text: "Fast" },
               ].map((b) => (
                 <div
                   key={b.text}
-                  className="flex items-center gap-1.5 bg-surface rounded-lg px-2 py-1.5 border border-border group hover:border-accent/30 transition-colors"
+                  className="flex items-center justify-center gap-1 bg-surface rounded-lg px-1.5 py-1 sm:px-2 sm:py-1.5 border border-border group hover:border-accent/30 transition-colors"
                 >
-                  <span className="text-accent">{b.icon}</span>
-                  <span className="text-[10px] font-semibold text-muted">
+                  <span className="text-accent shrink-0">{b.icon}</span>
+                  <span className="text-[9px] sm:text-[10px] font-semibold text-muted truncate">
                     {b.text}
                   </span>
                 </div>
               ))}
             </div>
-            <p className="text-[9px] text-muted opacity-60 mt-2 font-medium italic">*Same-day delivery in selected cities</p>
+            <p className="text-[8px] sm:text-[9px] text-muted opacity-60 mt-1.5 sm:mt-2 font-medium italic">*Same-day delivery in selected cities</p>
           </div>
         </div>
 
         {/* Bottom bar */}
-        <div className="border-t border-border pt-6 flex flex-col sm:flex-row justify-between gap-3 text-xs text-muted opacity-80">
+        <div className="border-t border-border pt-3 sm:pt-6 flex flex-col sm:flex-row justify-between gap-1.5 sm:gap-3 text-[10px] sm:text-xs text-muted opacity-80 text-center sm:text-left">
           <span>© 2026 {settings.name}. All rights reserved.</span>
           <span>Made with ❤️ in Pakistan 🇵🇰</span>
         </div>

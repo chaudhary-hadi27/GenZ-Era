@@ -19,7 +19,6 @@ export async function POST(req: NextRequest) {
     }
 
     const session = await getServerSession(authOptions);
-    // @ts-expect-error
     const userId = session?.user?.id ?? null;
 
     const result = await validateCoupon(
@@ -56,7 +55,6 @@ export async function POST(req: NextRequest) {
 // GET /api/coupons — admin only
 export async function GET() {
   const session = await getServerSession(authOptions);
-  // @ts-expect-error
   if (!session || session.user?.role !== "admin") {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
@@ -83,7 +81,6 @@ const CouponSchema = z.object({
 // PUT /api/coupons — create coupon (admin)
 export async function PUT(req: NextRequest) {
   const session = await getServerSession(authOptions);
-  // @ts-expect-error
   if (!session || session.user?.role !== "admin") {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
@@ -112,7 +109,6 @@ export async function PUT(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   const session = await getServerSession(authOptions);
-  // @ts-expect-error
   if (!session || session.user?.role !== "admin") {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
@@ -146,7 +142,6 @@ export async function PATCH(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   const session = await getServerSession(authOptions);
-  // @ts-expect-error
   if (!session || session.user?.role !== "admin") {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }

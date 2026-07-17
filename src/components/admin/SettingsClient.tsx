@@ -20,7 +20,11 @@ const FONT_OPTIONS = [
 
 const THEME_OPTIONS = [
   { value: "light", label: "Light", desc: "Clean & Bright", icon: "☀️", bgPreview: "#ffffff", textPreview: "#020617", surfacePreview: "#f1f5f9" },
+  { value: "dark", label: "Dark", desc: "Sleek & Modern", icon: "🌙", bgPreview: "#020617", textPreview: "#f1f5f9", surfacePreview: "#0f172a" },
+  { value: "midnight", label: "Midnight", desc: "Deep & Focused", icon: "🌌", bgPreview: "#0a0a1a", textPreview: "#e2e8f0", surfacePreview: "#12122e" },
   { value: "warm", label: "Warm Skin", desc: "Soft & Natural", icon: "🍂", bgPreview: "#faf5f0", textPreview: "#3d2c1f", surfacePreview: "#f0e6d8" },
+  { value: "ocean", label: "Ocean", desc: "Calm & Cool", icon: "🌊", bgPreview: "#0c1926", textPreview: "#c8ddf0", surfacePreview: "#132740" },
+  { value: "forest", label: "Forest", desc: "Earthy & Grounded", icon: "🌲", bgPreview: "#0f1a12", textPreview: "#d4e8d0", surfacePreview: "#1a2e1e" },
 ];
 
 const PLATFORMS = [
@@ -74,6 +78,7 @@ export function SettingsClient({ initialSettings }: { initialSettings: BrandSett
   const [bodyBgColor, setBodyBgColor] = useState(initialSettings.bodyBgColor ?? "#ffffff");
   const [bodyTextColor, setBodyTextColor] = useState(initialSettings.bodyTextColor ?? "#020617");
   const [cardBgColor, setCardBgColor] = useState(initialSettings.cardBgColor ?? "#ffffff");
+  const [cardTextColor, setCardTextColor] = useState(initialSettings.cardTextColor ?? "#020617");
   const [membershipFee, setMembershipFee] = useState(String(initialSettings.membershipFee ?? 999));
 
   const dragStartRef = useRef({ x: 0, y: 0, configX: 0, configY: 0 });
@@ -228,7 +233,10 @@ export function SettingsClient({ initialSettings }: { initialSettings: BrandSett
     setTheme(val);
     if (val === "light") { setPrimary("#0f172a"); setAccent("#4f46e5"); }
     else if (val === "dark") { setPrimary("#ffffff"); setAccent("#3b82f6"); }
+    else if (val === "midnight") { setPrimary("#e2e8f0"); setAccent("#818cf8"); }
     else if (val === "warm") { setPrimary("#431407"); setAccent("#ea580c"); }
+    else if (val === "ocean") { setPrimary("#c8ddf0"); setAccent("#38bdf8"); }
+    else if (val === "forest") { setPrimary("#d4e8d0"); setAccent("#4ade80"); }
   }
 
   function addSocial() {
@@ -328,6 +336,7 @@ export function SettingsClient({ initialSettings }: { initialSettings: BrandSett
           bodyBgColor,
           bodyTextColor,
           cardBgColor,
+          cardTextColor,
           membershipFee: Number(membershipFee),
           ...(logoUrl ? { logoUrl, logoPublicId } : {}),
           ...(heroMediaUrl ? { heroMediaUrl, heroMediaPublicId } : {}),
@@ -700,13 +709,21 @@ export function SettingsClient({ initialSettings }: { initialSettings: BrandSett
                   <input type="text" value={bodyTextColor} onChange={(e) => setBodyTextColor(e.target.value)} className="input text-xs font-mono" />
                 </div>
               </div>
-              <div className="sm:col-span-2">
+              <div>
                 <label className="text-xs font-bold text-muted uppercase tracking-wider block mb-1.5">Card Background</label>
                 <div className="flex items-center gap-2">
                   <input type="color" value={cardBgColor} onChange={(e) => setCardBgColor(e.target.value)} className="w-8 h-8 rounded-xl border border-border shrink-0" />
                   <input type="text" value={cardBgColor} onChange={(e) => setCardBgColor(e.target.value)} className="input text-xs font-mono" />
                 </div>
               </div>
+              <div>
+                <label className="text-xs font-bold text-muted uppercase tracking-wider block mb-1.5">Card Text</label>
+                <div className="flex items-center gap-2">
+                  <input type="color" value={cardTextColor} onChange={(e) => setCardTextColor(e.target.value)} className="w-8 h-8 rounded-xl border border-border shrink-0" />
+                  <input type="text" value={cardTextColor} onChange={(e) => setCardTextColor(e.target.value)} className="input text-xs font-mono" />
+                </div>
+              </div>
+              <p className="sm:col-span-2 text-[11px] text-muted -mt-2">If left as-is, card text automatically adapts for readability against your card background.</p>
             </div>
           </div>
 

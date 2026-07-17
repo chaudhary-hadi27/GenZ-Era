@@ -10,8 +10,7 @@ export default function ProMembershipPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
 
-  // @ts-expect-error
-  const isPro = session?.user?.isPro as boolean;
+  const isPro = (session?.user as any)?.isPro as boolean;
 
   async function handleUpgrade() {
     if (!session) {

@@ -87,7 +87,7 @@ export function CartTrustBoxes({ productIds }: CartTrustBoxesProps) {
               <Link 
                 key={b.id} 
                 href={`/blog/${b.slug}`}
-                className="group flex gap-2.5 items-center p-2 rounded-xl hover:bg-white transition-all border border-transparent hover:border-blue-100 hover:shadow-sm"
+                className="group flex gap-2.5 items-center p-2 rounded-xl hover:bg-surface transition-all border border-transparent hover:border-accent/20 hover:shadow-sm"
               >
                 {b.coverImageUrl ? (
                   <div className="w-10 h-10 rounded overflow-hidden shrink-0 bg-blue-100 relative">

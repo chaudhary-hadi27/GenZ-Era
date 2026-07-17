@@ -7,6 +7,7 @@ import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { useCartStore } from "@/store/cartStore";
 import { formatPrice } from "@/lib/utils";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 type WishlistProduct = {
   id: string;
@@ -74,11 +75,9 @@ export default function WishlistPage() {
   if (status === "loading" || loading) {
     return (
       <div className="container-pad py-20 text-center">
-        <div className="animate-pulse">
-          <div className="w-12 h-12 bg-surface rounded-full mx-auto mb-4" />
-          <div className="h-6 bg-surface rounded-lg w-48 mx-auto mb-2" />
-          <div className="h-4 bg-surface rounded-lg w-64 mx-auto" />
-        </div>
+        <Skeleton circle className="w-12 h-12 mx-auto mb-4" />
+        <Skeleton className="h-6 w-48 mx-auto mb-2" />
+        <Skeleton className="h-4 w-64 mx-auto" />
       </div>
     );
   }

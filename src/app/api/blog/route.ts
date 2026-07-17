@@ -9,7 +9,6 @@ export const dynamic = "force-dynamic";
 export async function GET(req: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
-    // @ts-expect-error
     const isAdmin = session?.user?.role === "admin";
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
@@ -34,7 +33,6 @@ export async function GET(req: NextRequest) {
 // POST admin only
 export async function POST(req: NextRequest) {
   const session = await getServerSession(authOptions);
-  // @ts-expect-error
   if (!session || session.user?.role !== "admin") {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }

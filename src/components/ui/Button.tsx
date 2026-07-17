@@ -13,13 +13,13 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantClasses: Record<Variant, string> = {
   primary:
-    "bg-gradient-to-r from-accent to-[#ff6b35] text-white font-bold shadow-[0_4px_20px_rgba(233,69,96,0.35)] hover:-translate-y-0.5 hover:shadow-[0_6px_28px_rgba(233,69,96,0.45)] active:translate-y-0",
+    "bg-gradient-to-r from-accent to-accent-light text-white font-bold shadow-[0_4px_20px_var(--btn-glow)] hover:-translate-y-0.5 hover:shadow-[0_6px_28px_var(--btn-glow-hover)] active:translate-y-0",
   secondary:
     "bg-surface text-brand border border-border font-semibold hover:border-accent hover:text-accent",
   ghost:
     "bg-transparent text-muted font-medium hover:bg-surface hover:text-text",
   danger:
-    "bg-red-50 text-red-500 border border-red-100 font-semibold hover:bg-red-100",
+    "bg-danger/10 text-danger border border-danger/20 font-semibold hover:bg-danger/15",
   icon: "bg-surface border border-border text-text hover:border-accent hover:text-accent",
 };
 
@@ -48,7 +48,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         ref={ref}
         disabled={disabled || loading}
         className={cn(
-          "inline-flex items-center justify-center gap-2 transition-all duration-200",
+          "inline-flex items-center justify-center gap-2",
+          "transition-[transform,box-shadow,background-color,border-color,color] duration-200 [transition-timing-function:var(--ease-out)]",
           "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50",
           "disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none",
           "whitespace-normal break-words h-auto text-center leading-snug",

@@ -13,11 +13,9 @@ import { UserNotifications } from "@/components/public/UserNotifications";
 
 export default async function AccountPage() {
   const session = await getServerSession(authOptions);
-  // @ts-expect-error
   if (!session?.user?.id) redirect("/auth/login?callbackUrl=/account");
 
-  // @ts-expect-error
-  const userId = session.user.id as string;
+  const userId = (session.user as any).id as string;
 
   const [dbUserRes, ordersRaw, wishlistItems, coinHistory] = await Promise.all([
     db.select({ coins: users.coins, isPro: users.isPro, createdAt: users.createdAt }).from(users).where(eq(users.id, userId)).limit(1),

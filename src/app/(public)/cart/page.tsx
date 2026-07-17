@@ -87,8 +87,7 @@ export default function CartPage() {
 
   const subtotal = getSubtotalPaisa();
   
-  // @ts-expect-error
-  const userCoins = (session?.user?.coins as number) ?? 0;
+  const userCoins = ((session?.user as any)?.coins as number) ?? 0;
   const coinDiscountVal = useCoins ? Math.min(userCoins * 100, subtotal - couponDiscountPaisa) : 0;
   const total = subtotal - couponDiscountPaisa - coinDiscountVal;
 
@@ -398,14 +397,14 @@ export default function CartPage() {
                       if (payment === "bank_transfer") return !plat.includes("jazz") && !plat.includes("easy");
                       return false;
                     }).map((cred: any, idx: number) => (
-                      <div key={idx} className="bg-white p-3 rounded-lg border border-border mb-4">
+                      <div key={idx} className="bg-card-bg p-3 rounded-lg border border-border mb-4">
                         <div className="text-[10px] font-bold text-muted uppercase tracking-wider mb-1">{cred.platform}</div>
                         <div className="font-black text-lg text-brand">{cred.accountNumber}</div>
                         <div className="text-sm font-semibold text-text">{cred.accountName}</div>
                       </div>
                     ))}
 
-                    <div className="relative aspect-[2/1] rounded-xl border-2 border-dashed border-border/50 hover:border-accent/50 group flex flex-col items-center justify-center overflow-hidden bg-white cursor-pointer transition-colors">
+                    <div className="relative aspect-[2/1] rounded-xl border-2 border-dashed border-border/50 hover:border-accent/50 group flex flex-col items-center justify-center overflow-hidden bg-card-bg cursor-pointer transition-colors">
                       <input 
                         type="file" 
                         accept="image/*" 

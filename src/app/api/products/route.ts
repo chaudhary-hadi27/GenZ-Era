@@ -72,7 +72,6 @@ export async function GET(req: NextRequest) {
 // POST /api/products — admin only
 export async function POST(req: NextRequest) {
   const session = await getServerSession(authOptions);
-  // @ts-expect-error – custom role
   if (!session || session.user?.role !== "admin") {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }

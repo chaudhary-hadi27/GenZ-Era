@@ -10,6 +10,7 @@ import {
   getBrandSettings,
 } from "@/lib/db/queries";
 import { formatPrice, discountPercent, getCoverImage } from "@/lib/utils";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { StarRating } from "@/components/ui/StarRating";
 import { ProductCard } from "@/components/public/ProductCard";
 import { AddToCartButton } from "@/components/public/AddToCartButton";
@@ -323,11 +324,11 @@ export default async function ProductPage({ params }: Props) {
         {/* ── MORE CATEGORY PRODUCTS ───────────────────────────────────── */}
         {product.categoryId && (
           <div className="space-y-4">
-            <Suspense fallback={<div className="h-40 mt-12 animate-pulse bg-surface rounded-xl" />}>
+            <Suspense fallback={<Skeleton className="h-40 mt-12" />}>
               <SameCategoryProducts categoryId={product.categoryId} productId={product.id} />
             </Suspense>
 
-            <Suspense fallback={<div className="h-40 mt-12 animate-pulse bg-surface rounded-xl" />}>
+            <Suspense fallback={<Skeleton className="h-40 mt-12" />}>
               <OtherCategoryProducts categoryId={product.categoryId} />
             </Suspense>
           </div>

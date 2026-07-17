@@ -25,7 +25,6 @@ export async function GET(req: NextRequest) {
   }
 
   const session = await getServerSession(authOptions);
-  // @ts-expect-error
   const isAdmin = session?.user?.role === "admin";
 
   // Check if moderation is enabled
@@ -68,7 +67,6 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const parsed = ReviewSchema.parse(body);
     const session = await getServerSession(authOptions);
-    // @ts-expect-error
     const userId = session?.user?.id ?? null;
 
     // Require login OR guestName for guest reviews
@@ -103,7 +101,6 @@ export async function POST(req: NextRequest) {
 // PATCH /api/reviews — admin approve/reject
 export async function PATCH(req: NextRequest) {
   const session = await getServerSession(authOptions);
-  // @ts-expect-error
   if (!session || session.user?.role !== "admin") {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }

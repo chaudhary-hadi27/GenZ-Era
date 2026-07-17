@@ -402,9 +402,9 @@ export function ProductFormClient({
                         <Image src={img.url} alt="Product Image" fill className="object-cover" />
                         <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-center items-center gap-2">
                            {!img.isCover && (
-                              <button type="button" onClick={() => setCoverImage(idx)} className="text-[10px] bg-surface text-black px-2 py-1 rounded">Make Cover</button>
+                              <button type="button" onClick={() => setCoverImage(idx)} className="text-[10px] bg-surface text-main px-2 py-1 rounded">Make Cover</button>
                            )}
-                           <button type="button" onClick={() => removeImage(idx)} className="text-[10px] bg-red-500 text-white px-2 py-1 rounded">Remove</button>
+                           <button type="button" onClick={() => removeImage(idx)} className="text-[10px] bg-danger text-white px-2 py-1 rounded">Remove</button>
                         </div>
                         {img.isCover && <div className="absolute top-1 left-1 bg-accent text-white text-[10px] px-1.5 rounded">Cover</div>}
                       </div>

@@ -130,7 +130,7 @@ export default async function BlogPostPage({ params }: { params: { slug: string 
             <h3 className="text-2xl font-black text-brand mb-8 border-b border-border pb-4">Read Next</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
               {relatedPosts.map((related) => (
-                <Link key={related.id} href={`/blog/${related.slug}`} className="group flex gap-4 bg-white p-4 rounded-2xl border border-border hover:shadow-xl hover:border-accent/30 transition-all">
+                <Link key={related.id} href={`/blog/${related.slug}`} className="group flex gap-4 bg-card-bg p-4 rounded-2xl border border-border hover:shadow-xl hover:border-accent/30 transition-all">
                   {related.coverImageUrl ? (
                     <div className="relative w-24 h-24 rounded-xl overflow-hidden shrink-0">
                       <Image src={related.coverImageUrl} alt={related.title} fill className="object-cover" />

@@ -1,5 +1,4 @@
-// /api/users/notify/route.ts
-// Sends a warning notification that appears in the user's account
+// PATH: src/app/api/users/notify/route.ts
 
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
@@ -10,38 +9,25 @@ import { notifications } from "@/lib/db/schema";
 export async function POST(req: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
-    if (!session?.user || session.user.role !== "admin") {
+    if (!session?.user || (session.user as any).role !== "admin") {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const { userId, type } = await req.json();
+    const { userId, type, customMessage } = await req.json();
 
-    const messages: Record<string, { title: string; body: string }> = {
-      pro_unpaid: {
-        title: "⚠️ Membership Payment Required",
-        body: "Your Pro membership payment could not be verified. Please submit a valid payment receipt to avoid losing your Pro benefits. Contact support if you believe this is an error.",
-      },
-      account_warning: {
-        title: "⚠️ Account Warning",
-        body: "Your account has received a warning from our team. Please review our community guidelines. Continued violations may result in account suspension.",
-      },
-      payment_failed: {
-        title: "💳 Payment Issue Detected",
-        body: "We noticed an issue with a recent payment. Please update your payment information or contact support.",
-      },
-    };
+    // membership_expiring = admin manually sends renewal reminder
+    // The message is built in PeopleClient and passed as customMessage
+    const title = type === "membership_expiring"
+      ? "⏳ Membership Expiring Soon"
+      : "⚠️ Admin Notice";
 
-    const msg = messages[type] || {
-      title: "⚠️ Admin Notice",
-      body: "You have received a notice from the admin team. Please check your account.",
-    };
+    const body = customMessage || "Please check your membership status.";
 
-    // Insert notification into DB — shown in user's account notifications panel
     await db.insert(notifications).values({
       userId,
-      type: "warning",
-      title: msg.title,
-      body: msg.body,
+      type,
+      title,
+      body,
       isRead: false,
       createdAt: new Date(),
     });
@@ -52,5 +38,3 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
-
-

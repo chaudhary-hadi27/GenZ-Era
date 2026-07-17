@@ -30,7 +30,6 @@ const OrderSchema = z.object({
 
 export async function POST(req: NextRequest) {
   const session = await getServerSession(authOptions);
-  // @ts-expect-error
   const userId: string | null = session?.user?.id ?? null;
 
   try {
@@ -172,7 +171,6 @@ export async function POST(req: NextRequest) {
 // GET /api/orders — admin only
 export async function GET(req: NextRequest) {
   const session = await getServerSession(authOptions);
-  // @ts-expect-error
   if (!session || session.user?.role !== "admin") {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
@@ -194,7 +192,6 @@ export async function GET(req: NextRequest) {
 // DELETE /api/orders — customer deletes own order history
 export async function DELETE(req: NextRequest) {
   const session = await getServerSession(authOptions);
-  // @ts-expect-error
   const userId: string | null = session?.user?.id ?? null;
   if (!userId) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

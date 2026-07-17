@@ -24,7 +24,6 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const parsed = EventSchema.parse(body);
     const session = await getServerSession(authOptions);
-    // @ts-expect-error
     const userId = session?.user?.id ?? null;
 
     // Hash the IP for privacy (never store raw IP)
@@ -45,7 +44,6 @@ export async function POST(req: NextRequest) {
 // GET /api/analytics — admin dashboard data
 export async function GET(req: NextRequest) {
   const session = await getServerSession(authOptions);
-  // @ts-expect-error
   if (!session || session.user?.role !== "admin") {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }

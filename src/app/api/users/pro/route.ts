@@ -8,12 +8,10 @@ import { eq } from "drizzle-orm";
 export async function POST(req: NextRequest) {
   try {
     const session = await getServerSession(authOptions);
-    // @ts-expect-error
     if (!session?.user?.id) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // @ts-expect-error
     const userId = session.user.id as string;
 
     const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);

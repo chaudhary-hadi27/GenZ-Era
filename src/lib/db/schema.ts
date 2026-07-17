@@ -110,6 +110,8 @@ export const users = pgTable(
     passwordHash: varchar("password_hash", { length: 255 }),
     role: userRoleEnum("role").notNull().default("customer"),
     isPro: boolean("is_pro").notNull().default(false),
+    proExpiresAt: timestamp("pro_expires_at"),
+    proGrantedAt: timestamp("pro_granted_at"),
     coins: integer("coins").notNull().default(0),
     // Store address as JSONB — flexible, no extra table for a single address
     defaultAddress: jsonb("default_address").$type<{
@@ -308,7 +310,7 @@ export const brandSettings = pgTable("brand_settings", {
     ]'::jsonb`),
 
   reviewModerationEnabled: boolean("review_moderation_enabled").notNull().default(true),
-  theme: varchar("theme", { length: 20 }).notNull().default("light"), // dark, light, system
+  theme: varchar("theme", { length: 20 }).notNull().default("light"), // light, dark, midnight, warm, ocean, forest
   headerBgColor: varchar("header_bg_color", { length: 7 }).notNull().default("#ffffff"),
   headerTextColor: varchar("header_text_color", { length: 7 }).notNull().default("#020617"),
   footerBgColor: varchar("footer_bg_color", { length: 7 }).notNull().default("#ffffff"),
@@ -318,6 +320,7 @@ export const brandSettings = pgTable("brand_settings", {
   bodyBgColor: varchar("body_bg_color", { length: 7 }).notNull().default("#ffffff"),
   bodyTextColor: varchar("body_text_color", { length: 7 }).notNull().default("#020617"),
   cardBgColor: varchar("card_bg_color", { length: 7 }).notNull().default("#ffffff"),
+  cardTextColor: varchar("card_text_color", { length: 7 }).notNull().default("#020617"),
   membershipFee: integer("membership_fee").notNull().default(999),
   updatedAt: timestamp("updated_at")
     .notNull()
@@ -800,6 +803,7 @@ export const membershipRequests = pgTable(
     receiptPublicId: varchar("receipt_public_id", { length: 255 }).notNull(),
     paymentMethod: varchar("payment_method", { length: 50 }).notNull(), // e.g., "jazzcash", "bank"
     amount: integer("amount").notNull().default(999),
+    durationMonths: smallint("duration_months").notNull().default(1),
     status: membershipStatusEnum("status").notNull().default("pending"),
     adminNotes: text("admin_notes"),
     createdAt: timestamp("created_at").notNull().defaultNow(),

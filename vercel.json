@@ -1,0 +1,5 @@
+// ─── ADD TO vercel.json ───────────────────────────────────────────────────────
+{
+  "crons": [{ "path": "/api/cron/revoke-memberships", "schedule": "0 0 * * *" }]
+}
+// Also add CRON_SECRET to your .env.local and Vercel env vars

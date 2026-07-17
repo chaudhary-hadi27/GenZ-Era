@@ -27,11 +27,8 @@ function AccountDropdown({ session }: { session: ReturnType<typeof useSession>["
     return () => document.removeEventListener("mousedown", handler);
   }, []);
 
-  // @ts-expect-error – custom role field
   const isAdmin = session?.user?.role === "admin";
-  // @ts-expect-error
   const isPro = session?.user?.isPro as boolean;
-  // @ts-expect-error
   const coins = (session?.user?.coins as number) ?? 0;
 
   return (
@@ -209,7 +206,7 @@ export function Header({ brandName, logoUrl, accentColor = "#e94560" }: HeaderPr
             {searchOpen ? (
               <div className="flex flex-col">
                 <div className="flex items-center gap-2 border border-accent rounded-xl px-3 py-2 bg-surface animate-scale-in">
-                  <span className="text-muted text-sm">🔍</span>
+                  <span className="text-muted text-sm">⌕</span>
                   <input
                     ref={searchRef}
                     type="text"
@@ -309,7 +306,6 @@ export function Header({ brandName, logoUrl, accentColor = "#e94560" }: HeaderPr
                   <Link href="/account" onClick={toggleMobileMenu} className="px-4 py-3 text-sm font-semibold text-text rounded-xl hover:bg-surface transition-colors">
                     👤 My Account
                   </Link>
-                  {/* @ts-expect-error */}
                   {session.user?.role === "admin" && (
                     <Link href="/admin/analytics" onClick={toggleMobileMenu} className="px-4 py-3 text-sm font-semibold text-accent rounded-xl hover:bg-accent/5 transition-colors">
                       ⚙️ Admin Panel

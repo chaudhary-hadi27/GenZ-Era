@@ -114,6 +114,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             /* Deep contrast: compute a readable brand-text for use on light backgrounds */
             --brand-text: ${isLightColor(settings.primaryColor) ? '#020617' : settings.primaryColor};
             --brand-text-muted: ${isLightColor(settings.primaryColor) ? '#334155' : darkenColor(settings.primaryColor, 20)};
+
+            /* Card text always has a safe default: auto-computed contrast against the card background,
+               overridden only if the merchant explicitly sets cardTextColor. */
+            --card-text: ${settings.cardTextColor || getContrastColor(settings.cardBgColor || '#ffffff')};
           }
 
           /* ── LIGHT THEME (default) ──────────────────────────────────── */

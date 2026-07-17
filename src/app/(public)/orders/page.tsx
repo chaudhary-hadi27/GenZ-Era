@@ -8,11 +8,9 @@ import { ClearHistoryButton } from "@/components/public/ClearHistoryButton";
 
 export default async function OrdersPage() {
   const session = await getServerSession(authOptions);
-  // @ts-expect-error
-  if (!session?.user?.id) redirect("/auth/login?callbackUrl=/orders");
+  if (!(session?.user as any)?.id) redirect("/auth/login?callbackUrl=/orders");
 
-  // @ts-expect-error
-  const userId = session.user.id as string;
+  const userId = (session!.user as any).id as string;
 
   const ordersRaw = await getOrdersByUser(userId);
 

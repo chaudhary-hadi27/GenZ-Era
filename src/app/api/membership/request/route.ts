@@ -21,7 +21,6 @@ export async function POST(req: Request) {
 
     // Create the membership request
     await db.insert(membershipRequests).values({
-      // @ts-expect-error
       userId: session.user.id,
       receiptUrl,
       receiptPublicId,

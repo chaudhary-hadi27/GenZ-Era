@@ -20,7 +20,6 @@ export async function GET() {
 // PATCH /api/settings — admin only
 export async function PATCH(req: NextRequest) {
   const session = await getServerSession(authOptions);
-  // @ts-expect-error
   if (!session || session.user?.role !== "admin") {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
@@ -38,7 +37,7 @@ export async function PATCH(req: NextRequest) {
       "pwaEnabled", "pwaInstallDelaySec",
       "whatsappNumber", "whatsappGroupLink", "whatsappCommunityLink", "trustAvatars", "heroTestimonial", "marketingModules", "paymentCredentials",
       "theme", "reviewModerationEnabled", "heroProductConfig",
-      "headerBgColor", "headerTextColor", "footerBgColor", "footerTextColor", "buttonBgColor", "buttonTextColor", "bodyBgColor", "bodyTextColor", "cardBgColor", "membershipFee"
+      "headerBgColor", "headerTextColor", "footerBgColor", "footerTextColor", "buttonBgColor", "buttonTextColor", "bodyBgColor", "bodyTextColor", "cardBgColor", "cardTextColor", "membershipFee"
     ];
 
     const filtered = Object.fromEntries(

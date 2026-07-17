@@ -23,6 +23,8 @@ export const authOptions: NextAuthOptions = {
       allowDangerousEmailAccountLinking: true,
     }),
 
+
+
     CredentialsProvider({
       name: "Email & Password",
       credentials: {
@@ -61,7 +63,6 @@ export const authOptions: NextAuthOptions = {
     async jwt({ token, user, trigger, session }) {
       if (user) {
         token.id = user.id;
-        // @ts-expect-error – custom fields
         token.role = user.role ?? "customer";
       }
 
@@ -90,13 +91,9 @@ export const authOptions: NextAuthOptions = {
 
     async session({ session, token }) {
       if (token && session.user) {
-        // @ts-expect-error – extend session type
         session.user.id = token.id as string;
-        // @ts-expect-error
         session.user.role = token.role as string;
-        // @ts-expect-error
         session.user.isPro = token.isPro as boolean;
-        // @ts-expect-error
         session.user.coins = token.coins as number;
       }
       return session;

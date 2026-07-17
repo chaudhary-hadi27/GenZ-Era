@@ -137,7 +137,15 @@ export default async function MembershipPage() {
             Send payment to one of our accounts and upload the screenshot.
           </p>
         </div>
-        <MembershipForm methods={paymentMethods} membershipFee={settings.membershipFee ?? 999} />
+        <MembershipForm
+          methods={paymentMethods}
+          pricingOptions={[
+            { months: 1,  label: "1 Month",  price: settings.membershipFee ?? 999,                          badge: "" },
+            { months: 3,  label: "3 Months", price: Math.round((settings.membershipFee ?? 999) * 2.5),      badge: "Popular" },
+            { months: 6,  label: "6 Months", price: Math.round((settings.membershipFee ?? 999) * 4.5),      badge: "Save 25%" },
+            { months: 12, label: "1 Year",   price: Math.round((settings.membershipFee ?? 999) * 8),        badge: "Best Value" },
+          ]}
+        />
       </section>
     </div>
   );

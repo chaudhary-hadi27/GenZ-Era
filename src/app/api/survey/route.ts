@@ -9,7 +9,6 @@ import { desc, eq, sql } from "drizzle-orm";
 // GET /api/survey — admin: list all survey responses
 export async function GET() {
   const session = await getServerSession(authOptions);
-  // @ts-expect-error – custom role field
   if (!session || session.user?.role !== "admin") {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
@@ -90,7 +89,6 @@ export async function POST(request: NextRequest) {
     }
 
     const session = await getServerSession(authOptions);
-    // @ts-expect-error – custom id field
     const userId = session?.user?.id as string | undefined;
 
     // Save the survey response

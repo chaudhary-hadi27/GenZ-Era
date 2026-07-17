@@ -67,7 +67,7 @@ export function MarketingModules({
             key={m.id || idx} 
             className={cn(
               "relative overflow-hidden w-[calc(100vw-2.5rem)] max-w-[580px] snap-start shrink-0 rounded-[2.5rem] border group shadow-2xl transition-all flex flex-col h-full will-change-transform",
-              (m.isPremium) ? "bg-[#09090b] border-white/10" : "bg-white border-border/40"
+              (m.isPremium) ? "bg-[#09090b] border-white/10" : "bg-card-bg border-border/40"
             )}
             style={{
               backgroundColor: m.bgColor,

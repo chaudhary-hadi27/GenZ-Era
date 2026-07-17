@@ -50,8 +50,12 @@ export default async function HomePage() {
   return (
     <>
       {/* ── HERO ────────────────────────────────────────────────────────── */}
-      <section className="relative min-h-[580px] flex items-center overflow-hidden" style={{ backgroundColor: settings.heroMediaUrl ? "transparent" : settings.primaryColor }}>
-        {/* Background Video */}
+      <section
+        className="relative flex items-center overflow-hidden hero-section"
+        style={{
+          backgroundColor: settings.heroMediaUrl ? "transparent" : settings.primaryColor,
+        }}
+      >
         {settings.heroType === "video" && settings.heroMediaUrl ? (
           <video
             src={settings.heroMediaUrl}
@@ -59,11 +63,10 @@ export default async function HomePage() {
             muted
             loop
             playsInline
-            className="absolute inset-0 w-full h-full object-cover"
-            style={{ 
-              objectPosition: `calc(50% + ${(settings.heroProductConfig?.x || 0) / 2}%) calc(50% + ${(settings.heroProductConfig?.y || 0) / 2}%)`,
-              transform: `scale(${settings.heroProductConfig?.scale || 1})`,
-              filter: `blur(${(settings.heroProductConfig?.blur as number) || 0}px)`
+            className="absolute inset-0 w-full h-full hero-video"
+            style={{
+              objectFit: "cover",
+              objectPosition: "center 15%",
             }}
           />
         ) : null}
@@ -97,10 +100,10 @@ export default async function HomePage() {
             />
           </>
         )}
-        
+
         {/* Subtle overlay ensures text readability even with 0 blur bright images */}
         {settings.heroMediaUrl && (
-           <div className="absolute inset-0 bg-black/10 pointer-events-none" />
+          <div className="absolute inset-0 bg-black/10 pointer-events-none" />
         )}
 
         <div className="container-pad relative z-10 py-16 lg:py-24">
@@ -119,7 +122,7 @@ export default async function HomePage() {
             <div className="flex flex-col sm:flex-row sm:items-center gap-4 mb-10 relative z-20 mt-8">
               <Link
                 href="/products"
-                className="inline-flex items-center gap-2 px-8 py-4 rounded-xl font-extrabold text-white text-lg transition-all hover:-translate-y-1 hover:scale-105 active:scale-95 justify-center sm:justify-start text-center"
+                className="self-start sm:self-auto w-fit inline-flex items-center gap-1.5 sm:gap-2 px-4 py-2 sm:px-8 sm:py-4 rounded-xl font-extrabold text-white text-base sm:text-lg transition-all hover:-translate-y-1 hover:scale-105 active:scale-95 text-center"
                 style={{
                   background: `linear-gradient(135deg, ${settings.accentColor}, #ff6b35)`,
                   boxShadow: `0 10px 30px -10px ${settings.accentColor}`,
@@ -128,9 +131,9 @@ export default async function HomePage() {
                 {settings.heroCtaText ?? "Shop Collection"} →
               </Link>
             </div>
-            
+
             {/* Animated Testimonial Carousel Mini */}
-            <div className="bg-white/5 border border-white/10 rounded-2xl p-4 backdrop-blur-md max-w-md">
+            <div className="bg-white/5 border border-white/10 rounded-2xl p-4 backdrop-blur-md max-w-md hidden sm:block">
               <div className="flex gap-1 text-accent mb-1 text-sm">
                 {Array.from({ length: (settings.heroTestimonial as any)?.rating || 5 }).map((_, i) => (
                   <span key={i}>★</span>
@@ -239,7 +242,6 @@ export default async function HomePage() {
           <div className="container-pad">
             <div className="flex items-end justify-between mb-4">
               <div>
-                <span className="section-label">🤖 Curated For You</span>
                 <h2 className="font-display font-bold text-2xl text-brand">
                   Trending Now
                 </h2>
@@ -255,7 +257,7 @@ export default async function HomePage() {
             <div
               className="text-xs text-muted bg-card-bg border border-border rounded-xl px-4 py-2.5 mb-5 flex items-center gap-2"
             >
-              🤖{" "}
+              😍{" "}
               <span>
                 <strong className="text-text">Personalized</strong> — Based on
                 what customers in Pakistan love most right now
@@ -272,9 +274,9 @@ export default async function HomePage() {
       )}
 
       {/* ── MARKETING MODULES ────────────────────────────────────────────── */}
-      <MarketingModules 
-        modules={settings.marketingModules as any[]} 
-        brandName={settings.name} 
+      <MarketingModules
+        modules={settings.marketingModules as any[]}
+        brandName={settings.name}
         whatsappGroupLink={settings.whatsappGroupLink}
         whatsappCommunityLink={settings.whatsappCommunityLink}
       />
@@ -298,13 +300,13 @@ export default async function HomePage() {
                   Experience premium quality products and seamless delivery services loved by thousands across Pakistan. Our community grows stronger every day.
                 </p>
               </div>
- 
+
               {/* Right Column: Dynamic Larger Avatar Gallery */}
               <div className="flex justify-center md:justify-end items-center relative">
                 <div className="flex -space-x-6 md:-space-x-8 hover:-space-x-3 md:hover:-space-x-4 transition-all duration-500 ease-out cursor-pointer p-4">
                   {settings.trustAvatars.map((av, idx) => (
-                    <div 
-                      key={idx} 
+                    <div
+                      key={idx}
                       className="relative w-16 h-16 sm:w-20 sm:h-20 md:w-24 md:h-24 rounded-full border-4 sm:border-[6px] border-surface overflow-hidden bg-white/10 shadow-2xl transition-all duration-300 hover:scale-115 hover:-translate-y-2 hover:z-30 z-10"
                       style={{
                         transform: `rotate(${(idx % 2 === 0 ? 3 : -3) * (idx + 1)}deg)`
@@ -325,7 +327,7 @@ export default async function HomePage() {
         className="py-4 md:py-8 bg-[#f1f5f9] border-t border-brand/5 relative overflow-hidden"
       >
         <div className="absolute top-0 left-1/4 w-96 h-96 bg-brand/5 rounded-full blur-3xl -ml-48 -mt-48" />
-        
+
         <div className="container-pad max-w-2xl text-center relative z-10">
           <div className="inline-flex items-center justify-center w-8 h-8 md:w-10 md:h-10 bg-card-bg rounded-xl shadow-sm border border-border mb-2.5 md:mb-3 text-sm md:text-lg">
             💬

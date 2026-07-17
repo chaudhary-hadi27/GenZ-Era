@@ -35,7 +35,7 @@ export function ProductCard({ product, dealPrice, priority = false }: ProductCar
             alt={product.name}
             fill
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-            className="object-cover group-hover:scale-105 transition-transform duration-400"
+            className="object-cover group-hover:scale-105 transition-transform duration-[var(--dur-slow)] [transition-timing-function:var(--ease-out)]"
             priority={priority}
           />
 
@@ -59,7 +59,7 @@ export function ProductCard({ product, dealPrice, priority = false }: ProductCar
 
           {/* Out of stock overlay */}
           {isOutOfStock && (
-            <div className="absolute inset-0 bg-white/70 flex items-center justify-center z-20">
+            <div className="absolute inset-0 bg-card-bg/80 flex items-center justify-center z-20">
               <span className="text-sm font-bold text-muted">Out of Stock</span>
             </div>
           )}
