@@ -891,3 +891,38 @@ export async function upsertBlogPost(data: typeof blogPosts.$inferInsert & { id?
 export async function deleteBlogPost(id: string) {
   return db.delete(blogPosts).where(eq(blogPosts.id, id)).returning();
 }
+
+export async function getOrderStatusCounts() {
+  const rows = await db
+    .select({
+      status: orders.status,
+      count: sql<number>`count(*)::int`,
+    })
+    .from(orders)
+    .where(isNull(orders.deletedAt))
+    .groupBy(orders.status);
+
+  const counts = {
+    pending: 0,
+    confirmed: 0,
+    processing: 0,
+    shipped: 0,
+    delivered: 0,
+    cancelled: 0,
+    all: 0,
+  };
+
+  for (const row of rows) {
+    counts.all += row.count;
+    if (row.status === "pending") counts.pending = row.count;
+    else if (row.status === "confirmed") counts.confirmed = row.count;
+    else if (row.status === "processing") counts.processing = row.count;
+    else if (row.status === "shipped") counts.shipped = row.count;
+    else if (row.status === "delivered") counts.delivered = row.count;
+    else if (row.status === "cancelled" || row.status === "refunded") {
+      counts.cancelled += row.count;
+    }
+  }
+
+  return counts;
+}

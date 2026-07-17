@@ -1,4 +1,4 @@
-import { getRevenueStats, getAdminOrders } from "@/lib/db/queries";
+import { getRevenueStats, getAdminOrders, getOrderStatusCounts } from "@/lib/db/queries";
 import { formatPrice, formatDate } from "@/lib/utils";
 import { ManualOrderClient } from "@/components/admin/ManualOrderClient";
 import { RecordsControls, ExportPDFButton } from "@/components/admin/RecordsControls";
@@ -19,7 +19,7 @@ export default async function AdminRecordsPage({
   const status = params?.status || "pending";
   const search = params?.search;
 
-  const [revenue, ordersResult, topProducts] = await Promise.all([
+  const [revenue, ordersResult, topProducts, statusCounts] = await Promise.all([
     getRevenueStats(),
     getAdminOrders({ limit: 30, status, search }),
     db.select({
@@ -32,6 +32,7 @@ export default async function AdminRecordsPage({
       .where(eq(products.isActive, true))
       .orderBy(desc(products.totalSales))
       .limit(5),
+    getOrderStatusCounts(),
   ]);
 
   return (
@@ -93,7 +94,7 @@ export default async function AdminRecordsPage({
 
       {/* Orders table */}
       <div className="card p-0 overflow-hidden">
-        <RecordsControls />
+        <RecordsControls counts={statusCounts} />
         <div className="overflow-x-auto">
           <table className="data-table">
             <thead>
