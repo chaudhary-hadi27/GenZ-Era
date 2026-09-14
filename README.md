@@ -39,8 +39,8 @@ Production-grade, white-label ecommerce built with **Next.js 15+**, **TypeScript
 ### 1. Clone and install
 
 ```bash
-git clone <your-repo> shopos
-cd shopos
+git https://github.com/chaudhary-hadi27/GenZ-Era.git
+cd GenZ-Era
 npm install
 ```
 
