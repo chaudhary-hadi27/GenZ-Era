@@ -7,7 +7,19 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import type { BrandSettings } from "@/lib/db/schema";
 import { cn } from "@/lib/utils";
+import { uploadFile } from "@/lib/upload-client";
 import { LogoCropModal } from "@/components/admin/LogoCropModal";
+import { SettingsDangerTab } from "./settings/SettingsDangerTab";
+import { SettingsLivePreview } from "./settings/SettingsLivePreview";
+import type {
+  HeroProductConfig,
+  HeroTestimonial,
+  MarketingModule,
+  PaymentCredential,
+  SocialLink,
+  TrashData,
+  TrustAvatar,
+} from "./settings/types";
 
 const FONT_OPTIONS = [
   { value: "jakarta", label: "Plus Jakarta Sans", sample: "Aa · Hello World", style: "var(--font-jakarta), system-ui" },
@@ -39,8 +51,6 @@ const PLATFORMS = [
 const ACCENT_PRESETS = ["#e94560", "#ff6b35", "#f59e0b", "#10b981", "#6366f1", "#ec4899", "#0ea5e9"];
 const PRIMARY_PRESETS = ["#0f0f1a", "#1a1a2e", "#0f4c81", "#1a3c34", "#3d0066", "#1e1e1e"];
 
-type SocialLink = { platform: string; url: string; label: string };
-
 export function SettingsClient({ initialSettings }: { initialSettings: BrandSettings }) {
   const [name, setName] = useState(initialSettings.name);
   const [primary, setPrimary] = useState(initialSettings.primaryColor);
@@ -61,13 +71,22 @@ export function SettingsClient({ initialSettings }: { initialSettings: BrandSett
   const [whatsappNumber, setWhatsappNumber] = useState(initialSettings.whatsappNumber ?? "");
   const [whatsappGroupLink, setWhatsappGroupLink] = useState(initialSettings.whatsappGroupLink ?? "");
   const [whatsappCommunityLink, setWhatsappCommunityLink] = useState(initialSettings.whatsappCommunityLink ?? "");
-  const [trustAvatars, setTrustAvatars] = useState<Array<{ url: string; publicId: string }>>(
-    (initialSettings.trustAvatars as any[]) ?? []
+  const [trustAvatars, setTrustAvatars] = useState<TrustAvatar[]>(
+    (initialSettings.trustAvatars as TrustAvatar[]) ?? []
   );
-  const [heroTestimonialText, setHeroTestimonialText] = useState((initialSettings.heroTestimonial as any)?.text ?? "");
-  const [heroTestimonialAuthor, setHeroTestimonialAuthor] = useState((initialSettings.heroTestimonial as any)?.author ?? "");
-  const [heroProductConfig, setHeroProductConfig] = useState<{scale: number; x: number; y: number; blur?: number}>(
-    (initialSettings.heroProductConfig as any) ?? { scale: 1, x: 0, y: 0, blur: 0 }
+  const [heroTestimonialText, setHeroTestimonialText] = useState(
+    (initialSettings.heroTestimonial as HeroTestimonial | null)?.text ?? ""
+  );
+  const [heroTestimonialAuthor, setHeroTestimonialAuthor] = useState(
+    (initialSettings.heroTestimonial as HeroTestimonial | null)?.author ?? ""
+  );
+  const [heroProductConfig, setHeroProductConfig] = useState<HeroProductConfig>(
+    (initialSettings.heroProductConfig as HeroProductConfig | null) ?? {
+      scale: 1,
+      x: 0,
+      y: 0,
+      blur: 0,
+    }
   );
   const [headerBgColor, setHeaderBgColor] = useState(initialSettings.headerBgColor ?? "#ffffff");
   const [headerTextColor, setHeaderTextColor] = useState(initialSettings.headerTextColor ?? "#020617");
@@ -112,11 +131,11 @@ export function SettingsClient({ initialSettings }: { initialSettings: BrandSett
     (e.target as HTMLElement).releasePointerCapture(e.pointerId);
   };
   
-  const [marketingModules, setMarketingModules] = useState<any[]>(
-    (initialSettings.marketingModules as any[]) ?? []
+  const [marketingModules, setMarketingModules] = useState<MarketingModule[]>(
+    (initialSettings.marketingModules as MarketingModule[]) ?? []
   );
-  const [paymentCredentials, setPaymentCredentials] = useState<any[]>(
-    (initialSettings.paymentCredentials as any[]) ?? []
+  const [paymentCredentials, setPaymentCredentials] = useState<PaymentCredential[]>(
+    (initialSettings.paymentCredentials as PaymentCredential[]) ?? []
   );
   const [theme, setTheme] = useState(initialSettings.theme ?? 'light');
   const [reviewModeration, setReviewModeration] = useState(initialSettings.reviewModerationEnabled !== false);
@@ -133,7 +152,7 @@ export function SettingsClient({ initialSettings }: { initialSettings: BrandSett
   const [activeTab, setActiveTab] = useState<Tab>("brand");
 
   // Danger Zone Data
-  const [trashData, setTrashData] = useState<any>(null);
+  const [trashData, setTrashData] = useState<TrashData | null>(null);
   const [loadingTrash, setLoadingTrash] = useState(false);
   const [trashActing, setTrashActing] = useState<string | null>(null);
 
@@ -141,13 +160,14 @@ export function SettingsClient({ initialSettings }: { initialSettings: BrandSett
     if (activeTab === "danger" && !trashData) {
       fetchTrash();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab]);
 
   function fetchTrash() {
     setLoadingTrash(true);
     fetch("/api/admin/trash")
       .then((r) => r.json())
-      .then(setTrashData)
+      .then((data: TrashData) => setTrashData(data))
       .finally(() => setLoadingTrash(false));
   }
 
@@ -175,60 +195,6 @@ export function SettingsClient({ initialSettings }: { initialSettings: BrandSett
     setTrashActing(null);
   }
 
-  const getDaysLeft = (deletedAt: string) => {
-    const d = new Date(deletedAt);
-    const deadline = new Date(d.getTime() + 15 * 24 * 60 * 60 * 1000);
-    const diff = deadline.getTime() - Date.now();
-    return Math.max(0, Math.ceil(diff / (1000 * 60 * 60 * 24)));
-  };
-
-  const renderTrashTable = (items: any[], type: string, icon: string, title: string) => {
-    if (!items || items.length === 0) return null;
-    return (
-      <div className="card mb-6">
-        <h2 className="font-bold text-base text-brand mb-4 flex items-center gap-2">{icon} {title}</h2>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-border">
-                <th className="text-left py-2 px-3 text-xs font-bold text-muted uppercase">Details</th>
-                <th className="text-left py-2 px-3 text-xs font-bold text-muted uppercase">Deleted</th>
-                <th className="text-left py-2 px-3 text-xs font-bold text-muted uppercase">Expires</th>
-                <th className="text-right py-2 px-3 text-xs font-bold text-muted uppercase">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((item: any) => {
-                const isActing = trashActing === item.id;
-                let details = "Unknown";
-                if (type === "product" || type === "category") details = item.name;
-                else if (type === "order") details = `Order #${item.orderNumber} (${item.shippingAddress?.name})`;
-                else if (type === "deal") details = item.title;
-                else if (type === "coupon") details = `Code: ${item.code}`;
-
-                return (
-                  <tr key={item.id} className={`border-b border-border/50 ${isActing ? "opacity-50" : "hover:bg-surface/50"}`}>
-                    <td className="py-2.5 px-3 font-semibold text-text">{details}</td>
-                    <td className="py-2.5 px-3 text-xs text-muted">{new Date(item.deletedAt).toLocaleDateString()}</td>
-                    <td className="py-2.5 px-3">
-                      <span className="inline-flex text-[11px] font-bold bg-danger/10 text-danger px-2 py-0.5 rounded-full">
-                        {getDaysLeft(item.deletedAt)} days
-                      </span>
-                    </td>
-                    <td className="py-2.5 px-3 text-right space-x-2">
-                       <button onClick={() => handleRestore(item.id, type)} disabled={isActing} className="px-3 py-1.5 bg-success/10 text-success font-bold text-[10px] uppercase rounded-lg hover:bg-success hover:text-white transition-colors">Restore</button>
-                       <button onClick={() => handlePermanentDelete(item.id, type)} disabled={isActing} className="px-3 py-1.5 bg-danger/10 text-danger font-bold text-[10px] uppercase rounded-lg hover:bg-danger hover:text-white transition-colors">Hard Delete</button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    );
-  };
-
   function handleThemeChange(val: string) {
     setTheme(val);
     if (val === "light") { setPrimary("#0f172a"); setAccent("#4f46e5"); }
@@ -252,37 +218,27 @@ export function SettingsClient({ initialSettings }: { initialSettings: BrandSett
   async function uploadLogo(file: File) {
     setUploadingLogo(true);
     try {
-      const fd = new FormData();
-      fd.append("file", file);
-      fd.append("type", "brand");
-      const res = await fetch("/api/upload", { method: "POST", body: fd });
-      const data = await res.json();
-      if (data.url) {
-        setLogoPreview(data.url);
-        return { url: data.url, publicId: data.publicId };
-      }
+      const data = await uploadFile(file, "brand");
+      setLogoPreview(data.url);
+      return data;
+    } catch {
+      return null;
     } finally {
       setUploadingLogo(false);
     }
-    return null;
   }
 
   async function uploadHeroMedia(file: File) {
     setUploadingHeroMedia(true);
     try {
-      const fd = new FormData();
-      fd.append("file", file);
-      fd.append("type", file.type.startsWith("video") ? "video" : "brand");
-      const res = await fetch("/api/upload", { method: "POST", body: fd });
-      const data = await res.json();
-      if (data.url) {
-        setHeroMediaPreview(data.url);
-        return { url: data.url, publicId: data.publicId };
-      }
+      const data = await uploadFile(file, file.type.startsWith("video") ? "video" : "brand");
+      setHeroMediaPreview(data.url);
+      return data;
+    } catch {
+      return null;
     } finally {
       setUploadingHeroMedia(false);
     }
-    return null;
   }
 
   async function save() {
@@ -1224,187 +1180,34 @@ export function SettingsClient({ initialSettings }: { initialSettings: BrandSett
 
           {/* Danger Zone */}
           {activeTab === "danger" && (
-            <div className="space-y-6 animate-in fade-in zoom-in-95 duration-200">
-              <div className="p-6 bg-danger/5 border border-danger/20 rounded-2xl flex items-start gap-4">
-                <div className="w-12 h-12 rounded-xl bg-danger/10 flex items-center justify-center text-3xl shrink-0">🗑️</div>
-                <div>
-                  <h1 className="font-display font-bold text-2xl text-danger mb-1">Danger Zone & Trash</h1>
-                  <p className="text-danger/80 text-sm">
-                    Deleted items are kept here for a <strong className="font-semibold text-danger">15-day backup period</strong> before they are permanently eradicated.
-                  </p>
-                </div>
-              </div>
-              
-              {loadingTrash ? (
-                <div className="p-8 text-center text-muted animate-pulse">Loading Trash...</div>
-              ) : Object.values(trashData || {}).reduce((acc: number, arr: any) => acc + (arr?.length || 0), 0) === 0 ? (
-                <div className="text-center py-12 text-muted text-sm font-semibold bg-surface border border-border rounded-2xl">
-                  Trash is completely empty.
-                </div>
-              ) : (
-                <>
-                  {renderTrashTable(trashData?.products, "product", "📦", "Products")}
-                  {renderTrashTable(trashData?.categories, "category", "🗂️", "Categories")}
-                  {renderTrashTable(trashData?.orders, "order", "💳", "Sales Records (Orders)")}
-                  {renderTrashTable(trashData?.deals, "deal", "🏷️", "Deals")}
-                  {renderTrashTable(trashData?.coupons, "coupon", "🎫", "Coupons")}
-                </>
-              )}
-            </div>
+            <SettingsDangerTab
+              loadingTrash={loadingTrash}
+              trashData={trashData}
+              trashActing={trashActing}
+              onRestore={handleRestore}
+              onPermanentDelete={handlePermanentDelete}
+            />
           )}
         </div>
 
-        {/* Right — live preview */}
-        <div className="lg:sticky lg:top-24 h-fit self-start space-y-4">
-          <div className="card p-0 overflow-hidden shadow-2xl shadow-brand/10 border-border/50 bg-[#f8fafc]">
-            <div className="px-4 py-3 border-b border-border bg-white flex justify-between items-center">
-              <h2 className="font-bold text-sm text-brand">✨ Live Preview</h2>
-              <span className="text-[10px] bg-accent/10 text-accent font-bold px-2 py-0.5 rounded-full">Mobile View</span>
-            </div>
-
-            {/* Mini store preview */}
-            <div className="flex flex-col mx-auto bg-surface overflow-hidden border-x border-b border-border shadow-inner" style={{ height: "500px", width: "100%", maxWidth: "320px", margin: "0 auto" }}>
-              
-              {/* Header preview (Real website uses bg-surface, not primary color) */}
-              <div className="flex items-center justify-between px-4 py-3 bg-surface border-b border-border shrink-0">
-                <div className="flex items-center gap-2">
-                  {logoPreview || logoFile ? (
-                    <Image
-                      src={logoFile ? URL.createObjectURL(logoFile) : logoPreview}
-                      alt="Logo"
-                      width={22}
-                      height={22}
-                      className="rounded-md object-contain"
-                    />
-                  ) : (
-                    <div
-                      className="w-6 h-6 rounded-md flex items-center justify-center text-white text-[10px] font-bold"
-                      style={{ background: `linear-gradient(135deg, ${accent}, #ff6b35)` }}
-                    >
-                      {name.charAt(0)}
-                    </div>
-                  )}
-                  <span className="font-display font-bold text-brand text-sm">{name || "Store"}</span>
-                </div>
-                <div className="flex gap-2">
-                  <span className="text-[12px] opacity-70">🔍</span>
-                  <span className="text-[12px] opacity-70">🛒</span>
-                </div>
-              </div>
-
-              {/* Scrollable Content */}
-              <div className="overflow-y-auto flex-1 pb-4">
-                {/* Hero preview - Uses image or video realistically */}
-                <div className="relative text-center bg-gray-900 border-b border-border shrink-0" style={{ height: "200px" }}>
-                  {(heroMediaPreview || heroMediaFile) ? (
-                    heroType === "video" ? (
-                      <video 
-                        src={heroMediaFile ? URL.createObjectURL(heroMediaFile) : heroMediaPreview} 
-                        autoPlay muted loop 
-                        className="absolute inset-0 w-full h-full object-cover opacity-60" 
-                        style={{
-                          objectPosition: `calc(50% + ${(heroProductConfig?.x || 0) / 2}%) calc(50% + ${(heroProductConfig?.y || 0) / 2}%)`,
-                          transform: `scale(${heroProductConfig.scale})`,
-                          filter: `blur(${heroProductConfig.blur || 0}px)`
-                        }}
-                      />
-                    ) : (
-                      <Image 
-                        src={heroMediaFile ? URL.createObjectURL(heroMediaFile) : heroMediaPreview} 
-                        alt="Hero" 
-                        fill 
-                        className="absolute inset-0 w-full h-full object-cover opacity-60" 
-                        style={{
-                          objectPosition: `calc(50% + ${(heroProductConfig?.x || 0) / 2}%) calc(50% + ${(heroProductConfig?.y || 0) / 2}%)`,
-                          transform: `scale(${heroProductConfig.scale})`,
-                          filter: `blur(${heroProductConfig.blur || 0}px)`
-                        }}
-                      />
-                    )
-                  ) : (
-                    <div className="absolute inset-0 w-full h-full bg-slate-800" />
-                  )}
-                  
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent flex flex-col items-center justify-center p-4">
-                    <div className="font-display font-bold text-white text-lg mb-1 leading-tight text-balance shadow-black">
-                      {heroTitle || "Discover Premium Products"}
-                    </div>
-                    {heroSubtitle && <div className="text-white/80 text-[10px] mb-3">{heroSubtitle}</div>}
-                    <button
-                      className="text-white text-[10px] px-5 py-2 rounded-xl font-bold shadow-lg"
-                      style={{ background: `linear-gradient(135deg, ${accent}, #ff6b35)` }}
-                    >
-                      {heroCtaText || "Shop Now"}
-                    </button>
-                  </div>
-                </div>
-
-                {/* Section title */}
-                <div className="px-4 py-3 flex justify-between items-end">
-                  <h3 className="text-xs font-bold text-brand">Featured Products</h3>
-                  <span className="text-[9px] text-accent font-semibold">View All</span>
-                </div>
-
-                {/* Product cards preview */}
-                <div className="px-4 grid grid-cols-2 gap-3 shrink-0">
-                  {[1, 2].map((n) => (
-                    <div key={n} className="bg-surface rounded-2xl border border-border overflow-hidden shadow-sm flex flex-col">
-                      <div className="h-24 bg-slate-100 flex items-center justify-center text-3xl shrink-0">
-                        {n === 1 ? "👟" : "🎧"}
-                        {n === 1 && <span className="absolute top-1 left-1 bg-accent/10 border border-accent/20 text-accent text-[8px] font-bold px-1.5 py-0.5 rounded-full">HOT</span>}
-                      </div>
-                      <div className="p-2.5 flex flex-col flex-1">
-                        <div className="text-[10px] font-semibold mb-0.5 text-brand truncate">Product Name</div>
-                        <div className="text-[11px] font-extrabold text-brand">
-                          Rs 4,500
-                        </div>
-                        <div className="mt-auto pt-2">
-                           <button className="w-full py-1.5 rounded-lg text-white text-[10px] font-bold" style={{ background: `linear-gradient(135deg, ${accent}, #ff6b35)` }}>
-                             Add to Cart
-                           </button>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {/* Footer preview */}
-              <div
-                className="px-4 py-3 flex items-center justify-between"
-                style={{ background: primary }}
-              >
-                <span className="font-display font-bold text-white text-xs">{name || "Store"}</span>
-                <div className="flex gap-1.5">
-                  {socialLinks.slice(0, 3).map((s, i) => (
-                    <span key={i} className="text-xs">
-                      {PLATFORMS.find((p) => p.value === s.platform)?.icon ?? "🌐"}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="card space-y-3 bg-surface border-border">
-            <h3 className="font-bold text-sm text-brand">📋 Updates Overview</h3>
-            <ul className="text-xs text-muted space-y-1.5 list-disc pl-4">
-              <li><strong>Brand Identity:</strong> Store Name, Font Family, and Logo are mapped to every global section.</li>
-              <li><strong>Theme Colors:</strong> Calculates ideal text color contrast. Re-styles backgrounds, buttons, headers, footers automatically.</li>
-              <li><strong>Hero Section:</strong> Affects the large storefront welcome banner.</li>
-              <li><strong>Store Settings:</strong> Social icons map to footers and 'Free shipping' threshold changes checkout banners and rewards.</li>
-            </ul>
-            <div className="mt-2 text-xs font-semibold text-brand bg-surface p-2 rounded-md border border-border">
-              💡 Changes apply to the live store immediately after saving.
-            </div>
-          </div>
-
-          {/* Action Button */}
-          <Button onClick={save} loading={saving} disabled={saved} className="w-full btn-primary h-12 text-base shadow-xl mt-4">
-            {saved ? "✅ Settings Saved" : "💾 Save Settings"}
-          </Button>
-
-        </div>
+        <SettingsLivePreview
+          name={name}
+          primary={primary}
+          accent={accent}
+          logoPreview={logoPreview}
+          logoFile={logoFile}
+          heroType={heroType}
+          heroMediaPreview={heroMediaPreview}
+          heroMediaFile={heroMediaFile}
+          heroProductConfig={heroProductConfig}
+          heroTitle={heroTitle}
+          heroSubtitle={heroSubtitle}
+          heroCtaText={heroCtaText}
+          socialLinks={socialLinks}
+          saving={saving}
+          saved={saved}
+          onSave={save}
+        />
       </div>
     </div>
   );
