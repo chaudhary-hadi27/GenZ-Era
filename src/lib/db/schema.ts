@@ -25,6 +25,7 @@ import {
   index,
   uniqueIndex,
   pgEnum,
+  pgSequence,
 } from "drizzle-orm/pg-core";
 import { relations, sql } from "drizzle-orm";
 
@@ -775,6 +776,11 @@ export const contactMessages = pgTable(
 // ─── SURVEY RESPONSES ─────────────────────────────────────────────────────────
 // Stores feedback from the homepage survey widget
 
+export const orderNumberSeq = pgSequence("order_number_seq", {
+  startWith: 1,
+  increment: 1,
+});
+
 export const surveyResponses = pgTable(
   "survey_responses",
   {
@@ -785,6 +791,9 @@ export const surveyResponses = pgTable(
   },
   (t) => ({
     userIdx: index("survey_responses_user_idx").on(t.userId),
+    userUniqueIdx: uniqueIndex("survey_responses_user_unique_idx")
+      .on(t.userId)
+      .where(sql`${t.userId} IS NOT NULL`),
   })
 );
 

@@ -5,7 +5,9 @@
  * are updated here so we never run expensive COUNT() on hot paths.
  */
 
+import { cache } from "react";
 import { db } from "./index";
+import { paisaToRs, rsToPaisa } from "@/lib/utils";
 import {
   products,
   categories,
@@ -41,28 +43,21 @@ import {
 
 // ─── HELPERS ──────────────────────────────────────────────────────────────────
 
-/** Convert paisa → readable Rs string: 780000 → "7,800" */
-export function paisaToRs(paisa: number): string {
-  return (paisa / 100).toLocaleString("en-PK");
-}
+export { paisaToRs, rsToPaisa };
 
-/** Rs → paisa: 7800 → 780000 */
-export function rsToPaisa(rs: number): number {
-  return Math.round(rs * 100);
-}
-
-/** Generate sequential order number */
-export async function generateOrderNumber(): Promise<string> {
-  const result = await db
-    .select({ count: sql<number>`count(*)::int` })
-    .from(orders);
-  const n = (result[0]?.count ?? 0) + 1;
+/** Generate sequential order number from PostgreSQL sequence */
+export async function generateOrderNumber(
+  executor: Pick<typeof db, "execute"> = db
+): Promise<string> {
+  const result = await executor.execute(sql`SELECT nextval('order_number_seq')::int AS n`);
+  const row = (result as unknown as { rows?: Array<{ n: number }> }).rows?.[0];
+  const n = Number(row?.n ?? 1);
   return `ORD-${String(n).padStart(4, "0")}`;
 }
 
 // ─── BRAND SETTINGS ───────────────────────────────────────────────────────────
 
-export async function getBrandSettings() {
+export const getBrandSettings = cache(async () => {
   const rows = await db.select().from(brandSettings).limit(1);
   if (rows.length === 0) {
     // Auto-create default row
@@ -73,7 +68,7 @@ export async function getBrandSettings() {
     return inserted[0];
   }
   return rows[0];
-}
+});
 
 export async function updateBrandSettings(
   data: Partial<typeof brandSettings.$inferInsert>
@@ -136,9 +131,38 @@ export async function upsertCategory(
 
 // ─── PRODUCTS ─────────────────────────────────────────────────────────────────
 
+// Public product projection — omits costPriceInPaisa (private margin data)
+const publicProductColumns = {
+  id: products.id,
+  categoryId: products.categoryId,
+  name: products.name,
+  slug: products.slug,
+  description: products.description,
+  shortDescription: products.shortDescription,
+  priceInPaisa: products.priceInPaisa,
+  compareAtPriceInPaisa: products.compareAtPriceInPaisa,
+  sku: products.sku,
+  stock: products.stock,
+  lowStockThreshold: products.lowStockThreshold,
+  weightGrams: products.weightGrams,
+  images: products.images,
+  variants: products.variants,
+  isFeatured: products.isFeatured,
+  isActive: products.isActive,
+  totalSales: products.totalSales,
+  totalViews: products.totalViews,
+  averageRating: products.averageRating,
+  reviewCount: products.reviewCount,
+  metaTitle: products.metaTitle,
+  metaDescription: products.metaDescription,
+  createdAt: products.createdAt,
+  updatedAt: products.updatedAt,
+  deletedAt: products.deletedAt,
+};
+
 export async function getProductBySlug(slug: string) {
   const rows = await db
-    .select()
+    .select(publicProductColumns)
     .from(products)
     .where(and(eq(products.slug, slug), eq(products.isActive, true), isNull(products.deletedAt)))
     .limit(1);
@@ -147,7 +171,7 @@ export async function getProductBySlug(slug: string) {
 
 export async function getProductById(id: string) {
   const rows = await db
-    .select()
+    .select(publicProductColumns)
     .from(products)
     .where(and(eq(products.id, id), isNull(products.deletedAt)))
     .limit(1);
@@ -176,7 +200,7 @@ export async function getProducts({
   const conditions = [eq(products.isActive, true), isNull(products.deletedAt)];
   if (categoryId) conditions.push(eq(products.categoryId, categoryId));
   if (featured !== undefined) conditions.push(eq(products.isFeatured, featured));
-  if (search) conditions.push(like(products.name, `%${search}%`));
+  if (search) conditions.push(ilike(products.name, `%${search}%`));
   if (minPaisa !== undefined)
     conditions.push(gte(products.priceInPaisa, minPaisa));
   if (maxPaisa !== undefined)
@@ -190,23 +214,40 @@ export async function getProducts({
     rating: desc(products.averageRating),
   };
 
+  const safeLimit = Math.min(Math.max(1, limit), 100);
+  const safeOffset = Math.max(0, offset);
+
   return db
-    .select()
+    .select(publicProductColumns)
     .from(products)
     .where(and(...conditions))
     .orderBy(orderMap[sortBy])
-    .limit(limit)
-    .offset(offset);
+    .limit(safeLimit)
+    .offset(safeOffset);
 }
 
-export async function getTrendingProducts(limit = 8) {
-  // Most viewed in last 7 days — join analytics for recency weighting
+export async function getAdminProducts(limit = 50, offset = 0) {
+  const safeLimit = Math.min(Math.max(1, limit), 100);
+  const safeOffset = Math.max(0, offset);
+
   return db
     .select()
     .from(products)
+    .where(isNull(products.deletedAt))
+    .orderBy(desc(products.createdAt))
+    .limit(safeLimit)
+    .offset(safeOffset);
+}
+
+export async function getTrendingProducts(limit = 8) {
+  const safeLimit = Math.min(Math.max(1, limit), 50);
+  // Most viewed in last 7 days — join analytics for recency weighting
+  return db
+    .select(publicProductColumns)
+    .from(products)
     .where(and(eq(products.isActive, true), isNull(products.deletedAt)))
     .orderBy(desc(products.totalViews), desc(products.totalSales))
-    .limit(limit);
+    .limit(safeLimit);
 }
 
 export async function getRelatedProducts(productId: string) {
@@ -220,7 +261,7 @@ export async function getRelatedProducts(productId: string) {
 
   const ids = rows.map((r) => r.relatedProductId);
   return db
-    .select()
+    .select(publicProductColumns)
     .from(products)
     .where(
       and(
@@ -448,74 +489,167 @@ export async function createOrder(data: {
   source?: typeof orders.$inferInsert["source"];
   couponId?: string;
   couponCode?: string;
+  coinsUsed?: number;
   notes?: string;
 }) {
-  const orderNumber = await generateOrderNumber();
+  return db.transaction(async (tx) => {
+    const orderNumber = await generateOrderNumber(tx);
 
-  const [order] = await db
-    .insert(orders)
-    .values({
-      orderNumber,
-      userId: data.userId,
-      shippingAddress: data.shippingAddress,
-      subtotalInPaisa: data.subtotalInPaisa,
-      discountInPaisa: data.discountInPaisa,
-      totalInPaisa: data.totalInPaisa,
-      paymentMethod: data.paymentMethod,
-      paymentReceiptUrl: data.paymentReceiptUrl,
-      paymentReceiptPublicId: data.paymentReceiptPublicId,
-      source: data.source ?? "website",
-      couponId: data.couponId,
-      couponCode: data.couponCode,
-      notes: data.notes,
-    })
-    .returning();
-
-  // Insert line items
-  await db.insert(orderItems).values(
-    data.items.map((item) => ({
-      orderId: order.id,
-      productId: item.productId,
-      productSnapshot: item.productSnapshot,
-      quantity: item.quantity,
-      unitPriceInPaisa: item.unitPriceInPaisa,
-      totalInPaisa: item.quantity * item.unitPriceInPaisa,
-    }))
-  );
-
-  // Decrement stock and increment totalSales for each product
-  await Promise.all(
-    data.items.map((item) =>
-      db
+    // Atomically decrement stock for each item; fail & roll back if stock is insufficient
+    for (const item of data.items) {
+      const updated = await tx
         .update(products)
         .set({
           stock: sql`${products.stock} - ${item.quantity}`,
           totalSales: sql`${products.totalSales} + ${item.quantity}`,
         })
-        .where(eq(products.id, item.productId))
-    )
-  );
+        .where(
+          and(
+            eq(products.id, item.productId),
+            eq(products.isActive, true),
+            isNull(products.deletedAt),
+            gte(products.stock, item.quantity)
+          )
+        )
+        .returning({ id: products.id });
 
-  // Mark coupon as used
-  if (data.couponId && data.userId) {
-    await db
-      .insert(couponUsage)
-      .values({ couponId: data.couponId, userId: data.userId });
-    await db
-      .update(coupons)
-      .set({ usedCount: sql`${coupons.usedCount} + 1` })
-      .where(eq(coupons.id, data.couponId));
-  }
+      if (!updated.length) {
+        throw new Error(`Insufficient stock for ${item.productSnapshot?.name ?? item.productId}`);
+      }
+    }
 
-  return order;
+    const [order] = await tx
+      .insert(orders)
+      .values({
+        orderNumber,
+        userId: data.userId,
+        shippingAddress: data.shippingAddress,
+        subtotalInPaisa: data.subtotalInPaisa,
+        discountInPaisa: data.discountInPaisa,
+        totalInPaisa: data.totalInPaisa,
+        paymentMethod: data.paymentMethod,
+        paymentReceiptUrl: data.paymentReceiptUrl,
+        paymentReceiptPublicId: data.paymentReceiptPublicId,
+        source: data.source ?? "website",
+        couponId: data.couponId,
+        couponCode: data.couponCode,
+        notes: data.notes,
+      })
+      .returning();
+
+    // Insert line items
+    await tx.insert(orderItems).values(
+      data.items.map((item) => ({
+        orderId: order.id,
+        productId: item.productId,
+        productSnapshot: item.productSnapshot,
+        quantity: item.quantity,
+        unitPriceInPaisa: item.unitPriceInPaisa,
+        totalInPaisa: item.quantity * item.unitPriceInPaisa,
+      }))
+    );
+
+    // Deduct spent coins atomically
+    if (data.coinsUsed && data.coinsUsed > 0 && data.userId) {
+      const debited = await tx
+        .update(users)
+        .set({ coins: sql`${users.coins} - ${data.coinsUsed}` })
+        .where(and(eq(users.id, data.userId), gte(users.coins, data.coinsUsed)))
+        .returning({ id: users.id });
+
+      if (!debited.length) {
+        throw new Error("Insufficient coin balance");
+      }
+
+      await tx.insert(coinTransactions).values({
+        userId: data.userId,
+        amount: -data.coinsUsed,
+        reason: "spent_on_order",
+        orderId: order.id,
+      });
+    }
+
+    // Mark coupon as used
+    if (data.couponId) {
+      const updatedCoupon = await tx
+        .update(coupons)
+        .set({ usedCount: sql`${coupons.usedCount} + 1` })
+        .where(
+          and(
+            eq(coupons.id, data.couponId),
+            or(isNull(coupons.usageLimit), sql`${coupons.usedCount} < ${coupons.usageLimit}`)
+          )
+        )
+        .returning({ id: coupons.id });
+
+      if (!updatedCoupon.length) {
+        throw new Error("Coupon usage limit reached");
+      }
+
+      if (data.userId) {
+        await tx
+          .insert(couponUsage)
+          .values({ couponId: data.couponId, userId: data.userId });
+      }
+    }
+
+    return order;
+  });
 }
 
-export async function getOrdersByUser(userId: string) {
+export async function getOrdersByUser(userId: string, limit = 20, offset = 0) {
+  const safeLimit = Math.min(Math.max(1, limit), 50);
+  const safeOffset = Math.max(0, offset);
+
   return db
     .select()
     .from(orders)
     .where(and(eq(orders.userId, userId), isNull(orders.deletedAt)))
-    .orderBy(desc(orders.createdAt));
+    .orderBy(desc(orders.createdAt))
+    .limit(safeLimit)
+    .offset(safeOffset);
+}
+
+/** Batch-fetch user orders with their items in 2 queries (eliminates N+1 on /orders & /account). */
+export async function getOrdersWithItemsByUser(userId: string, limit = 20, offset = 0) {
+  const orderRows = await getOrdersByUser(userId, limit, offset);
+  if (orderRows.length === 0) return [];
+
+  const orderIds = orderRows.map((o) => o.id);
+  const itemRows = await db
+    .select({
+      id: orderItems.id,
+      orderId: orderItems.orderId,
+      productId: orderItems.productId,
+      productSnapshot: orderItems.productSnapshot,
+      quantity: orderItems.quantity,
+      unitPriceInPaisa: orderItems.unitPriceInPaisa,
+      totalInPaisa: orderItems.totalInPaisa,
+    })
+    .from(orderItems)
+    .where(inArray(orderItems.orderId, orderIds));
+
+  const itemsByOrderId = new Map<string, Array<(typeof itemRows)[number] & {
+    productName: string | undefined;
+    productImage: string | undefined;
+    variantSelections: Record<string, string> | undefined;
+  }>>();
+
+  for (const item of itemRows) {
+    const list = itemsByOrderId.get(item.orderId) ?? [];
+    list.push({
+      ...item,
+      productName: item.productSnapshot?.name,
+      productImage: item.productSnapshot?.imageUrl,
+      variantSelections: item.productSnapshot?.selectedVariants,
+    });
+    itemsByOrderId.set(item.orderId, list);
+  }
+
+  return orderRows.map((order) => ({
+    ...order,
+    items: itemsByOrderId.get(order.id) ?? [],
+  }));
 }
 
 export async function getOrderWithItems(orderId: string) {
@@ -541,10 +675,24 @@ export async function getOrderWithItems(orderId: string) {
   return { ...order[0], items: populatedItems };
 }
 
-export async function getOrderByIdOrNumber(identifier: string) {
+export function normalizePhone(phone: string): string {
+  const digits = phone.replace(/\D/g, "");
+  if (digits.startsWith("0092") && digits.length >= 13) {
+    return "0" + digits.slice(4);
+  }
+  if (digits.startsWith("92") && digits.length >= 11) {
+    return "0" + digits.slice(2);
+  }
+  return digits;
+}
+
+export async function getOrderByIdOrNumber(identifier: string, phone: string) {
   const cleanId = identifier.trim();
+  const normalizedPhone = normalizePhone(phone);
+  if (!cleanId || !normalizedPhone) return null;
+
   const conditions = [isNull(orders.deletedAt)];
-  
+
   // Try to match UUID first, then fall back to ilike for orderNumber
   const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   if (uuidRegex.test(cleanId)) {
@@ -560,6 +708,11 @@ export async function getOrderByIdOrNumber(identifier: string) {
     .limit(1);
 
   if (!order.length) return null;
+
+  const orderPhone = normalizePhone(order[0].shippingAddress?.phone ?? "");
+  if (!orderPhone || orderPhone !== normalizedPhone) {
+    return null;
+  }
 
   const items = await db
     .select()
@@ -577,53 +730,175 @@ export async function getOrderByIdOrNumber(identifier: string) {
 }
 
 export async function cancelOrder(orderId: string, userId: string) {
-  // Validate ownership and status
-  const orderRow = await db
-    .select()
-    .from(orders)
-    .where(and(eq(orders.id, orderId), eq(orders.userId, userId), isNull(orders.deletedAt)))
-    .limit(1);
+  return db.transaction(async (tx) => {
+    // Atomically transition pending -> cancelled for the owning user
+    const [cancelledOrder] = await tx
+      .update(orders)
+      .set({ status: "cancelled", updatedAt: new Date() })
+      .where(
+        and(
+          eq(orders.id, orderId),
+          eq(orders.userId, userId),
+          eq(orders.status, "pending"),
+          isNull(orders.deletedAt)
+        )
+      )
+      .returning();
 
-  if (!orderRow.length) return { error: "Order not found" };
-  if (orderRow[0].status !== "pending") return { error: "Only pending orders can be cancelled" };
-
-  // Get order items to restore stock
-  const items = await db
-    .select()
-    .from(orderItems)
-    .where(eq(orderItems.orderId, orderId));
-
-  // Update order status
-  await db.update(orders).set({ status: "cancelled", updatedAt: new Date() }).where(eq(orders.id, orderId));
-
-  // Restore stock for each item
-  for (const item of items) {
-    if (item.productId) {
-      await db.update(products).set({
-        stock: sql`${products.stock} + ${item.quantity}`,
-        totalSales: sql`${products.totalSales} - ${item.quantity}`,
-      }).where(eq(products.id, item.productId));
+    if (!cancelledOrder) {
+      const existing = await tx
+        .select({ status: orders.status })
+        .from(orders)
+        .where(and(eq(orders.id, orderId), eq(orders.userId, userId), isNull(orders.deletedAt)))
+        .limit(1);
+      if (!existing.length) return { error: "Order not found" };
+      return { error: "Only pending orders can be cancelled" };
     }
-  }
 
-  return { success: true };
+    // Restore stock and totalSales for each item
+    const items = await tx
+      .select()
+      .from(orderItems)
+      .where(eq(orderItems.orderId, orderId));
+
+    for (const item of items) {
+      if (item.productId) {
+        await tx
+          .update(products)
+          .set({
+            stock: sql`${products.stock} + ${item.quantity}`,
+            totalSales: sql`GREATEST(0, ${products.totalSales} - ${item.quantity})`,
+          })
+          .where(eq(products.id, item.productId));
+      }
+    }
+
+    // Refund any coins spent on this order
+    const spentRows = await tx
+      .select({ amount: coinTransactions.amount })
+      .from(coinTransactions)
+      .where(
+        and(
+          eq(coinTransactions.orderId, orderId),
+          eq(coinTransactions.userId, userId),
+          eq(coinTransactions.reason, "spent_on_order")
+        )
+      );
+
+    const coinsToRefund = spentRows.reduce((sum, r) => sum + Math.abs(r.amount), 0);
+    if (coinsToRefund > 0) {
+      await tx
+        .update(users)
+        .set({ coins: sql`${users.coins} + ${coinsToRefund}` })
+        .where(eq(users.id, userId));
+
+      await tx.insert(coinTransactions).values({
+        userId,
+        amount: coinsToRefund,
+        reason: "order_cancel_refund",
+        orderId,
+      });
+    }
+
+    // Reverse coupon usage if a coupon was applied
+    if (cancelledOrder.couponId) {
+      await tx
+        .update(coupons)
+        .set({ usedCount: sql`GREATEST(0, ${coupons.usedCount} - 1)` })
+        .where(eq(coupons.id, cancelledOrder.couponId));
+
+      await tx
+        .delete(couponUsage)
+        .where(
+          and(
+            eq(couponUsage.couponId, cancelledOrder.couponId),
+            eq(couponUsage.userId, userId)
+          )
+        );
+    }
+
+    return { success: true };
+  });
 }
 
 export async function updateOrderStatus(
   orderId: string,
   data: { status?: string; trackingNumber?: string; isPaid?: boolean; adminNotes?: string }
 ) {
-  const updates: Record<string, unknown> = { updatedAt: new Date() };
-  if (data.status) updates.status = data.status;
-  if (data.trackingNumber !== undefined) updates.trackingNumber = data.trackingNumber;
-  if (data.isPaid !== undefined) updates.isPaid = data.isPaid;
-  if (data.adminNotes !== undefined) updates.adminNotes = data.adminNotes;
+  return db.transaction(async (tx) => {
+    const [existing] = await tx
+      .select()
+      .from(orders)
+      .where(eq(orders.id, orderId))
+      .limit(1);
 
-  if (data.status === "shipped") updates.shippedAt = new Date();
-  if (data.status === "delivered") updates.deliveredAt = new Date();
+    if (!existing) return null;
 
-  const [updated] = await db.update(orders).set(updates).where(eq(orders.id, orderId)).returning();
-  return updated;
+    const updates: Record<string, unknown> = { updatedAt: new Date() };
+    if (data.status) updates.status = data.status;
+    if (data.trackingNumber !== undefined) updates.trackingNumber = data.trackingNumber;
+    if (data.isPaid !== undefined) updates.isPaid = data.isPaid;
+    if (data.adminNotes !== undefined) updates.adminNotes = data.adminNotes;
+
+    if (data.status === "shipped" && !existing.shippedAt) updates.shippedAt = new Date();
+    if (data.status === "delivered" && !existing.deliveredAt) updates.deliveredAt = new Date();
+
+    const [updated] = await tx
+      .update(orders)
+      .set(updates)
+      .where(eq(orders.id, orderId))
+      .returning();
+
+    // Award order coins only after delivery (idempotent per order)
+    if (
+      data.status === "delivered" &&
+      existing.status !== "delivered" &&
+      existing.userId
+    ) {
+      const alreadyRewarded = await tx
+        .select({ id: coinTransactions.id })
+        .from(coinTransactions)
+        .where(
+          and(
+            eq(coinTransactions.orderId, orderId),
+            eq(coinTransactions.reason, "order_reward")
+          )
+        )
+        .limit(1);
+
+      if (!alreadyRewarded.length) {
+        const [dbUser] = await tx
+          .select({ isPro: users.isPro })
+          .from(users)
+          .where(eq(users.id, existing.userId))
+          .limit(1);
+
+        const items = await tx
+          .select({ quantity: orderItems.quantity })
+          .from(orderItems)
+          .where(eq(orderItems.orderId, orderId));
+
+        const totalQty = items.reduce((sum, i) => sum + i.quantity, 0);
+        const coinsEarned = totalQty * (dbUser?.isPro ? 20 : 10);
+
+        if (coinsEarned > 0) {
+          await tx
+            .update(users)
+            .set({ coins: sql`${users.coins} + ${coinsEarned}` })
+            .where(eq(users.id, existing.userId));
+
+          await tx.insert(coinTransactions).values({
+            userId: existing.userId,
+            amount: coinsEarned,
+            reason: "order_reward",
+            orderId,
+          });
+        }
+      }
+    }
+
+    return updated;
+  });
 }
 
 export async function getAdminOrders({
@@ -852,13 +1127,26 @@ export async function getUserWishlist(userId: string) {
 // ─── BLOG POSTS ───────────────────────────────────────────────────────────────
 
 export async function getPublishedBlogPosts(limit = 10, offset = 0) {
+  const safeLimit = Math.min(Math.max(1, limit), 50);
+  const safeOffset = Math.max(0, offset);
+
   return db
-    .select()
+    .select({
+      id: blogPosts.id,
+      title: blogPosts.title,
+      slug: blogPosts.slug,
+      excerpt: blogPosts.excerpt,
+      coverImageUrl: blogPosts.coverImageUrl,
+      authorName: blogPosts.authorName,
+      tags: blogPosts.tags,
+      publishedAt: blogPosts.publishedAt,
+      updatedAt: blogPosts.updatedAt,
+    })
     .from(blogPosts)
     .where(eq(blogPosts.isPublished, true))
     .orderBy(desc(blogPosts.publishedAt))
-    .limit(limit)
-    .offset(offset);
+    .limit(safeLimit)
+    .offset(safeOffset);
 }
 
 export async function getBlogPost(slug: string) {

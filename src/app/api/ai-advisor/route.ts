@@ -3,6 +3,7 @@ import { streamGeminiResponse, getGroqResponse } from "@/lib/ai";
 import { getProductBySlug, getRelatedProducts, getActiveDeals, getDealForProduct, getBrandSettings } from "@/lib/db/queries";
 import { formatPrice } from "@/lib/utils";
 import { z } from "zod";
+import { aiRateLimiter, getClientIp, rateLimitResponse } from "@/lib/rate-limit";
 
 const MessageSchema = z.object({
   role: z.enum(["user", "model"]),
@@ -14,29 +15,10 @@ const RequestSchema = z.object({
   messages: z.array(MessageSchema).max(20), // cap history to save tokens
 });
 
-// Simple in-memory rate limit: max 10 req/min per IP
-const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
-
-function checkRateLimit(ip: string): boolean {
-  const now = Date.now();
-  const entry = rateLimitMap.get(ip);
-  if (!entry || entry.resetAt < now) {
-    rateLimitMap.set(ip, { count: 1, resetAt: now + 60_000 });
-    return true;
-  }
-  if (entry.count >= 10) return false;
-  entry.count++;
-  return true;
-}
-
 export async function POST(req: NextRequest) {
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "anon";
-
-  if (!checkRateLimit(ip)) {
-    return NextResponse.json(
-      { error: "Too many requests. Please wait a minute." },
-      { status: 429 }
-    );
+  const limit = aiRateLimiter.check(getClientIp(req.headers));
+  if (!limit.allowed) {
+    return rateLimitResponse(limit.retryAfterSec);
   }
 
   try {

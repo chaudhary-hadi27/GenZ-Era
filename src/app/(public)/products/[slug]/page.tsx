@@ -10,6 +10,7 @@ import {
   getBrandSettings,
 } from "@/lib/db/queries";
 import { formatPrice, discountPercent, getCoverImage } from "@/lib/utils";
+import { sanitizeHtmlContent, safeJsonLd } from "@/lib/sanitize";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { StarRating } from "@/components/ui/StarRating";
 import { ProductCard } from "@/components/public/ProductCard";
@@ -90,7 +91,7 @@ export default async function ProductPage({ params }: Props) {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
+          __html: safeJsonLd({
             "@context": "https://schema.org",
             "@type": "Product",
             name: product.name,
@@ -308,7 +309,7 @@ export default async function ProductPage({ params }: Props) {
             </h2>
             <div
               className="product-description text-muted leading-relaxed text-sm"
-              dangerouslySetInnerHTML={{ __html: product.description }}
+              dangerouslySetInnerHTML={{ __html: sanitizeHtmlContent(product.description) }}
             />
           </div>
         )}

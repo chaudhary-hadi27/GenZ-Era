@@ -1,0 +1,239 @@
+import { applyCoupon, applyDeal, paisaToRs } from "@/lib/db/queries";
+import type { coupons, deals, orderItems, products } from "@/lib/db/schema";
+
+export type PricingProduct = Omit<typeof products.$inferSelect, "costPriceInPaisa">;
+export type PricingDeal = typeof deals.$inferSelect;
+export type PricingCoupon = typeof coupons.$inferSelect;
+
+export interface PricingInputItem {
+  productId: string;
+  quantity: number;
+  selectedVariants: Record<string, string>;
+}
+
+export interface PricedLineItem {
+  productId: string;
+  productSnapshot: typeof orderItems.$inferInsert["productSnapshot"];
+  quantity: number;
+  unitPriceInPaisa: number;
+}
+
+export interface CalculateOrderPricingInput {
+  items: PricingInputItem[];
+  productsById: Map<string, PricingProduct>;
+  activeDeals: PricingDeal[];
+  coupon?: PricingCoupon | null;
+  couponUsageCountByUser?: number;
+  userId?: string | null;
+  userIsPro?: boolean;
+  userCoins?: number;
+  useCoins?: boolean;
+  now?: Date;
+}
+
+export type CalculateOrderPricingResult =
+  | {
+      ok: true;
+      lineItems: PricedLineItem[];
+      subtotalInPaisa: number;
+      couponDiscountInPaisa: number;
+      coinDiscountInPaisa: number;
+      discountInPaisa: number;
+      totalInPaisa: number;
+      coinsUsed: number;
+      couponId?: string;
+      couponCode?: string;
+    }
+  | {
+      ok: false;
+      error: string;
+    };
+
+function findBestDealForProduct(
+  productId: string,
+  categoryId: string | null,
+  activeDeals: PricingDeal[]
+): PricingDeal | null {
+  const productDeal = activeDeals.find(
+    (d) => d.scope === "products" && (d.productIds as string[] | null)?.includes(productId)
+  );
+  if (productDeal) return productDeal;
+
+  if (categoryId) {
+    const catDeal = activeDeals.find(
+      (d) => d.scope === "category" && d.categoryId === categoryId
+    );
+    if (catDeal) return catDeal;
+  }
+
+  return activeDeals.find((d) => d.scope === "all") ?? null;
+}
+
+/**
+ * Single server-side pricing calculation for checkout:
+ * - Rejects missing, deleted, or inactive products
+ * - Validates aggregate product stock and per-variant stock
+ * - Applies variant priceModifiers and best active deal
+ * - Enforces coupon eligibility rules and caps coin discounts
+ */
+export function calculateOrderPricing({
+  items,
+  productsById,
+  activeDeals,
+  coupon,
+  couponUsageCountByUser = 0,
+  userId = null,
+  userIsPro = false,
+  userCoins = 0,
+  useCoins = false,
+  now = new Date(),
+}: CalculateOrderPricingInput): CalculateOrderPricingResult {
+  if (!items.length) {
+    return { ok: false, error: "Order must contain at least one item" };
+  }
+
+  // Track aggregate quantity per productId in case multiple variants of the same product are ordered
+  const totalQtyByProduct = new Map<string, number>();
+  for (const item of items) {
+    if (!Number.isInteger(item.quantity) || item.quantity <= 0) {
+      return { ok: false, error: "Invalid item quantity" };
+    }
+    totalQtyByProduct.set(
+      item.productId,
+      (totalQtyByProduct.get(item.productId) ?? 0) + item.quantity
+    );
+  }
+
+  const lineItems: PricedLineItem[] = [];
+
+  for (const item of items) {
+    const product = productsById.get(item.productId);
+    if (!product || !product.isActive || product.deletedAt !== null) {
+      return { ok: false, error: `Product unavailable: ${item.productId}` };
+    }
+
+    const aggregateQty = totalQtyByProduct.get(item.productId) ?? item.quantity;
+    if (product.stock < aggregateQty) {
+      return { ok: false, error: `Insufficient stock for ${product.name}` };
+    }
+
+    // Validate selected variants, compute priceModifier, and check variant stock
+    let variantModifierPaisa = 0;
+    const productVariants = (product.variants ?? []) as Array<{
+      type: string;
+      options: Array<{ label: string; priceModifier: number; stock: number }>;
+    }>;
+
+    for (const [variantType, selectedLabel] of Object.entries(item.selectedVariants ?? {})) {
+      const group = productVariants.find((v) => v.type === variantType);
+      if (!group) {
+        return {
+          ok: false,
+          error: `Invalid variant "${variantType}" for ${product.name}`,
+        };
+      }
+      const option = group.options.find((o) => o.label === selectedLabel);
+      if (!option) {
+        return {
+          ok: false,
+          error: `Invalid option "${selectedLabel}" for ${product.name}`,
+        };
+      }
+      if (typeof option.stock === "number" && option.stock < item.quantity) {
+        return {
+          ok: false,
+          error: `Insufficient stock for ${product.name} (${selectedLabel})`,
+        };
+      }
+      variantModifierPaisa += Number(option.priceModifier ?? 0);
+    }
+
+    const basePlusVariantPaisa = Math.max(0, product.priceInPaisa + variantModifierPaisa);
+    const deal = findBestDealForProduct(product.id, product.categoryId, activeDeals);
+    const unitPriceInPaisa = deal
+      ? Math.max(0, applyDeal(basePlusVariantPaisa, deal))
+      : basePlusVariantPaisa;
+
+    const images = (product.images ?? []) as Array<{ url: string; isCover: boolean }>;
+    const coverImage = images.find((img) => img.isCover)?.url ?? images[0]?.url ?? "";
+
+    lineItems.push({
+      productId: product.id,
+      productSnapshot: {
+        name: product.name,
+        sku: product.sku,
+        imageUrl: coverImage,
+        selectedVariants: item.selectedVariants ?? {},
+      },
+      quantity: item.quantity,
+      unitPriceInPaisa,
+    });
+  }
+
+  const subtotalInPaisa = lineItems.reduce(
+    (sum, line) => sum + line.unitPriceInPaisa * line.quantity,
+    0
+  );
+
+  // Coupon validation & discount
+  let couponDiscountInPaisa = 0;
+  let couponId: string | undefined;
+  let couponCode: string | undefined;
+
+  if (coupon) {
+    if (!coupon.isActive || coupon.deletedAt !== null) {
+      return { ok: false, error: "Invalid coupon code" };
+    }
+    if (coupon.expiresAt && coupon.expiresAt < now) {
+      return { ok: false, error: "This coupon has expired" };
+    }
+    if (coupon.usageLimit && coupon.usedCount >= coupon.usageLimit) {
+      return { ok: false, error: "Coupon usage limit reached" };
+    }
+    if (subtotalInPaisa < coupon.minOrderInPaisa) {
+      return {
+        ok: false,
+        error: `Minimum order Rs. ${paisaToRs(coupon.minOrderInPaisa)} required`,
+      };
+    }
+    if (coupon.type === "pro_only" && (!userId || !userIsPro)) {
+      return { ok: false, error: "This coupon is for Pro members only" };
+    }
+    if (userId && couponUsageCountByUser >= coupon.perCustomerLimit) {
+      return { ok: false, error: "You have already used this coupon" };
+    }
+
+    couponDiscountInPaisa = Math.min(
+      subtotalInPaisa,
+      Math.max(0, applyCoupon(subtotalInPaisa, coupon))
+    );
+    couponId = coupon.id;
+    couponCode = coupon.code;
+  }
+
+  // Coin discount (1 coin = Rs. 1 = 100 paisa)
+  let coinsUsed = 0;
+  let coinDiscountInPaisa = 0;
+  if (userId && useCoins && userCoins > 0) {
+    const remainingPaisa = Math.max(0, subtotalInPaisa - couponDiscountInPaisa);
+    const maxCoinsCanUse = Math.floor(remainingPaisa / 100);
+    coinsUsed = Math.min(userCoins, maxCoinsCanUse);
+    coinDiscountInPaisa = coinsUsed * 100;
+  }
+
+  const discountInPaisa = couponDiscountInPaisa + coinDiscountInPaisa;
+  const totalInPaisa = Math.max(0, subtotalInPaisa - discountInPaisa);
+
+  return {
+    ok: true,
+    lineItems,
+    subtotalInPaisa,
+    couponDiscountInPaisa,
+    coinDiscountInPaisa,
+    discountInPaisa,
+    totalInPaisa,
+    coinsUsed,
+    couponId,
+    couponCode,
+  };
+}

@@ -2,6 +2,7 @@
 
 import { BlogPost } from "@/lib/db/schema";
 import { useState } from "react";
+import { uploadFile } from "@/lib/upload-client";
 import { useRouter } from "next/navigation";
 import { Modal } from "@/components/ui/Modal";
 
@@ -28,14 +29,10 @@ export function BlogFormClient({ post }: Props) {
 
       if (coverImageFile) {
         setUploadingImage(true);
-        const fd = new FormData();
-        fd.append("file", coverImageFile);
-        fd.append("type", "blog");
-        const uploadRes = await fetch("/api/upload", { method: "POST", body: fd });
-        if (uploadRes.ok) {
-          const udata = await uploadRes.json();
+        try {
+          const udata = await uploadFile(coverImageFile, "product");
           finalImageUrl = udata.url;
-        } else {
+        } catch {
           alert("Image upload failed");
           setIsSaving(false);
           setUploadingImage(false);

@@ -7,7 +7,7 @@ import { WishlistButton } from "./WishlistButton";
 import type { Product } from "@/lib/db/schema";
 
 interface ProductCardProps {
-  product: Product;
+  product: Omit<Product, "costPriceInPaisa">;
   dealPrice?: number; // paisa — if a deal applies
   priority?: boolean; // for LCP images
 }

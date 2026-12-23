@@ -1,26 +1,39 @@
 import { getOrderByIdOrNumber } from "@/lib/db/queries";
 import { OrderStatusTimeline } from "@/components/public/OrderStatusTimeline";
 import { formatPrice } from "@/lib/utils";
+import { getClientIp, trackRateLimiter } from "@/lib/rate-limit";
+import { headers } from "next/headers";
 import Image from "next/image";
 import Link from "next/link";
 
 export const revalidate = 0; // always fresh tracking info
 
 interface PageProps {
-  searchParams: Promise<{ id?: string }>;
+  searchParams: Promise<{ id?: string; phone?: string }>;
 }
 
 export default async function TrackOrderPage({ searchParams }: PageProps) {
   const params = await searchParams;
-  const trackingId = params?.id;
+  const trackingId = params?.id?.trim();
+  const phone = params?.phone?.trim();
 
   let order = null;
   let errorMsg = "";
 
-  if (trackingId) {
-    order = await getOrderByIdOrNumber(trackingId);
-    if (!order) {
-      errorMsg = "Order not found. Please double-check your Order Number (e.g. ORD-0001) or UUID.";
+  if (trackingId || phone) {
+    if (!trackingId || !phone) {
+      errorMsg = "Please enter both your Order Number and the Phone Number used at checkout.";
+    } else {
+      const ip = getClientIp(await headers());
+      const limit = trackRateLimiter.check(ip);
+      if (!limit.allowed) {
+        errorMsg = "Too many tracking attempts. Please wait a few minutes before trying again.";
+      } else {
+        order = await getOrderByIdOrNumber(trackingId, phone);
+        if (!order) {
+          errorMsg = "Order not found. Please double-check your Order Number and Phone Number.";
+        }
+      }
     }
   }
 
@@ -56,6 +69,20 @@ export default async function TrackOrderPage({ searchParams }: PageProps) {
                 defaultValue={trackingId || ""}
                 placeholder="e.g. ORD-0001"
                 className="input w-full py-3 px-4 bg-surface border border-border text-center font-mono text-lg tracking-widest uppercase rounded-2xl"
+                required
+              />
+            </div>
+
+            <div>
+              <label className="label text-xs font-bold text-muted-fg uppercase tracking-wider mb-2 block">
+                Phone Number
+              </label>
+              <input
+                type="tel"
+                name="phone"
+                defaultValue={phone || ""}
+                placeholder="e.g. 03001234567"
+                className="input w-full py-3 px-4 bg-surface border border-border text-center font-mono text-base tracking-wider rounded-2xl"
                 required
               />
             </div>

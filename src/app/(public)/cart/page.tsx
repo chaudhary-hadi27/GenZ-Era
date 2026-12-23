@@ -149,7 +149,7 @@ export default function CartPage() {
         const fd = new FormData();
         fd.append("file", receiptFile);
         fd.append("type", "receipt");
-        const uploadRes = await fetch("/api/upload", { method: "POST", body: fd });
+        const uploadRes = await fetch("/api/upload/customer", { method: "POST", body: fd });
         if (uploadRes.ok) {
           receiptData = await uploadRes.json();
         }

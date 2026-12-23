@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { surveyResponses, users, contactMessages, orders } from "@/lib/db/schema";
 import { addCoins } from "@/lib/db/queries";
 import { desc, eq, sql } from "drizzle-orm";
+import { formRateLimiter, getClientIp, rateLimitResponse } from "@/lib/rate-limit";
 
 // GET /api/survey — admin: list all survey responses
 export async function GET() {
@@ -77,6 +78,10 @@ export async function GET() {
 
 // POST /api/survey — submit a survey response (public)
 export async function POST(request: NextRequest) {
+  const limit = formRateLimiter.check(`survey:${getClientIp(request.headers)}`);
+  if (!limit.allowed) {
+    return rateLimitResponse(limit.retryAfterSec);
+  }
   try {
     const body = await request.json();
     const { selections } = body;
@@ -91,20 +96,55 @@ export async function POST(request: NextRequest) {
     const session = await getServerSession(authOptions);
     const userId = session?.user?.id as string | undefined;
 
-    // Save the survey response
+    if (userId) {
+      const result = await db.transaction(async (tx) => {
+        const existing = await tx
+          .select({ id: surveyResponses.id })
+          .from(surveyResponses)
+          .where(eq(surveyResponses.userId, userId))
+          .limit(1);
+
+        if (existing.length > 0) {
+          return { alreadySubmitted: true as const };
+        }
+
+        await tx.insert(surveyResponses).values({
+          userId,
+          selections,
+        });
+
+        await tx
+          .update(users)
+          .set({ coins: sql`${users.coins} + 10` })
+          .where(eq(users.id, userId));
+
+        const { coinTransactions } = await import("@/lib/db/schema");
+        await tx.insert(coinTransactions).values({
+          userId,
+          amount: 10,
+          reason: "survey_feedback",
+        });
+
+        return { alreadySubmitted: false as const };
+      });
+
+      if (result.alreadySubmitted) {
+        return NextResponse.json(
+          { error: "You have already submitted this survey." },
+          { status: 409 }
+        );
+      }
+
+      return NextResponse.json({ success: true, coinsAwarded: true });
+    }
+
+    // Anonymous guest feedback (no coin reward)
     await db.insert(surveyResponses).values({
-      userId: userId ?? null,
+      userId: null,
       selections,
     });
 
-    // Award 10 coins if the user is logged in
-    let coinsAwarded = false;
-    if (userId) {
-      await addCoins(userId, 10, "survey_feedback");
-      coinsAwarded = true;
-    }
-
-    return NextResponse.json({ success: true, coinsAwarded });
+    return NextResponse.json({ success: true, coinsAwarded: false });
   } catch (error) {
     console.error("[Survey API]", error);
     return NextResponse.json(

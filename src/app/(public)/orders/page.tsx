@@ -1,26 +1,25 @@
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
-import { getOrdersByUser, getOrderWithItems } from "@/lib/db/queries";
+import { getOrdersWithItemsByUser } from "@/lib/db/queries";
 import { OrderDetailClient } from "@/components/public/OrderDetailClient";
 import Link from "next/link";
 import { ClearHistoryButton } from "@/components/public/ClearHistoryButton";
 
-export default async function OrdersPage() {
+export default async function OrdersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string }>;
+}) {
   const session = await getServerSession(authOptions);
   if (!(session?.user as any)?.id) redirect("/auth/login?callbackUrl=/orders");
 
   const userId = (session!.user as any).id as string;
+  const sp = await searchParams;
+  const page = Math.max(1, Number(sp?.page ?? 1) || 1);
+  const pageSize = 20;
 
-  const ordersRaw = await getOrdersByUser(userId);
-
-  // Populate orders with items for the OrderDetailClient
-  const orders = await Promise.all(
-    ordersRaw.map(async (o) => {
-      const populated = await getOrderWithItems(o.id);
-      return populated || o;
-    })
-  );
+  const orders = await getOrdersWithItemsByUser(userId, pageSize, (page - 1) * pageSize);
 
   const hasDeletable = orders.some(
     (o) => o.status === "delivered" || o.status === "cancelled"

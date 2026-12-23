@@ -8,9 +8,13 @@ import { users, notifications } from "@/lib/db/schema";
 import { lte, eq, isNotNull, and, gte, between } from "drizzle-orm";
 
 export async function GET(req: NextRequest) {
-    // Verify cron secret so only Vercel can call this
+    // Verify cron secret so only authorized callers can run this; fail closed if unset
+    const cronSecret = process.env.CRON_SECRET;
+    if (!cronSecret) {
+        return NextResponse.json({ error: "CRON_SECRET is not configured" }, { status: 500 });
+    }
     const authHeader = req.headers.get("authorization");
-    if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+    if (authHeader !== `Bearer ${cronSecret}`) {
         return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 

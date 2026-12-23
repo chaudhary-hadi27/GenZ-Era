@@ -1,11 +1,11 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { users, coinTransactions } from "@/lib/db/schema";
-import { eq } from "drizzle-orm";
+import { users, coinTransactions, membershipRequests } from "@/lib/db/schema";
+import { and, eq, sql } from "drizzle-orm";
 
-export async function POST(req: NextRequest) {
+export async function POST() {
   try {
     const session = await getServerSession(authOptions);
     if (!session?.user?.id) {
@@ -14,28 +14,71 @@ export async function POST(req: NextRequest) {
 
     const userId = session.user.id as string;
 
-    const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+    const result = await db.transaction(async (tx) => {
+      const [user] = await tx.select().from(users).where(eq(users.id, userId)).limit(1);
+      if (!user) {
+        return { status: 404 as const, error: "User not found" };
+      }
 
-    if (user.isPro) {
-      return NextResponse.json({ error: "Already a Pro member" }, { status: 400 });
-    }
+      // Require an admin-approved membership payment before granting Pro or bonus coins
+      const [approvedPayment] = await tx
+        .select({ id: membershipRequests.id })
+        .from(membershipRequests)
+        .where(
+          and(
+            eq(membershipRequests.userId, userId),
+            eq(membershipRequests.status, "approved")
+          )
+        )
+        .limit(1);
 
-    // Activate Pro status and award 500 bonus coins!
-    await db.transaction(async (tx) => {
-      await tx.update(users).set({ 
-        isPro: true,
-        coins: (user.coins || 0) + 500
-      }).where(eq(users.id, userId));
+      if (!approvedPayment) {
+        return {
+          status: 403 as const,
+          error: "An admin-approved membership payment is required.",
+        };
+      }
 
-      await tx.insert(coinTransactions).values({
-        userId,
-        amount: 500,
-        reason: "pro_activation_bonus"
-      });
+      const [existingBonus] = await tx
+        .select({ id: coinTransactions.id })
+        .from(coinTransactions)
+        .where(
+          and(
+            eq(coinTransactions.userId, userId),
+            eq(coinTransactions.reason, "pro_activation_bonus")
+          )
+        )
+        .limit(1);
+
+      if (user.isPro && existingBonus) {
+        return { status: 400 as const, error: "Already a Pro member" };
+      }
+
+      const bonusCoins = existingBonus ? 0 : 500;
+      await tx
+        .update(users)
+        .set({
+          isPro: true,
+          ...(bonusCoins > 0 ? { coins: sql`${users.coins} + ${bonusCoins}` } : {}),
+        })
+        .where(eq(users.id, userId));
+
+      if (bonusCoins > 0) {
+        await tx.insert(coinTransactions).values({
+          userId,
+          amount: bonusCoins,
+          reason: "pro_activation_bonus",
+        });
+      }
+
+      return { status: 200 as const };
     });
 
-    return NextResponse.json({ success: true, message: "Welcome to Pro!" });
+    if (result.status !== 200) {
+      return NextResponse.json({ error: result.error }, { status: result.status });
+    }
 
+    return NextResponse.json({ success: true, message: "Welcome to Pro!" });
   } catch (error) {
     console.error("Pro activation error:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });

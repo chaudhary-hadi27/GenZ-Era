@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { uploadFile } from "@/lib/upload-client";
 import Image from "next/image";
 import { StarRating } from "@/components/ui/StarRating";
 import { Button } from "@/components/ui/Button";
@@ -64,16 +65,13 @@ export function ReviewSection({
 
       if (reviewImage) {
         setUploadingImage(true);
-        const fd = new FormData();
-        fd.append("file", reviewImage);
-        fd.append("type", "review");
-        const uploadRes = await fetch("/api/upload", { method: "POST", body: fd });
-        if (uploadRes.ok) {
-          const data = await uploadRes.json();
+        try {
+          const data = await uploadFile(reviewImage, "review");
           imageUrl = data.url;
           imagePublicId = data.publicId;
+        } finally {
+          setUploadingImage(false);
         }
-        setUploadingImage(false);
       }
 
       const res = await fetch("/api/reviews", {

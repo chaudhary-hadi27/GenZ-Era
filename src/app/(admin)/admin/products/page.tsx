@@ -1,4 +1,4 @@
-import { getProducts, getActiveCategories } from "@/lib/db/queries";
+import { getAdminProducts, getActiveCategories } from "@/lib/db/queries";
 import { formatPrice } from "@/lib/utils";
 import { getCoverImage } from "@/lib/utils";
 import Image from "next/image";
@@ -8,7 +8,7 @@ import { ProductActionsClient } from "@/components/admin/ProductActionsClient";
 
 export default async function AdminProductsPage() {
   const [products, categories] = await Promise.all([
-    getProducts({ limit: 50 }),
+    getAdminProducts(50),
     getActiveCategories(),
   ]);
 

@@ -3,8 +3,13 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { membershipRequests } from "@/lib/db/schema";
+import { formRateLimiter, getClientIp, rateLimitResponse } from "@/lib/rate-limit";
 
 export async function POST(req: Request) {
+  const limit = formRateLimiter.check(`membership:${getClientIp(req.headers)}`);
+  if (!limit.allowed) {
+    return rateLimitResponse(limit.retryAfterSec);
+  }
   const session = await getServerSession(authOptions);
   
   if (!session?.user) {

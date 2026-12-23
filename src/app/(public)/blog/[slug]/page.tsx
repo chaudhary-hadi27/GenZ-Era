@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import { Metadata } from "next";
+import { sanitizeHtmlContent, safeJsonLd } from "@/lib/sanitize";
 
 export const revalidate = 300; // Cache for 5 minutes
 
@@ -56,7 +57,7 @@ export default async function BlogPostPage({ params }: { params: { slug: string 
     <div className="bg-surface relative">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
       
       {/* Hero Section */}
@@ -107,7 +108,7 @@ export default async function BlogPostPage({ params }: { params: { slug: string 
               prose-headings:font-black prose-headings:text-brand 
               prose-a:text-accent hover:prose-a:text-brand prose-a:transition-colors
               prose-img:rounded-2xl prose-img:border prose-img:border-border"
-            dangerouslySetInnerHTML={{ __html: post.content || "" }}
+            dangerouslySetInnerHTML={{ __html: sanitizeHtmlContent(post.content || "") }}
           />
 
           <div className="mt-16 pt-8 border-t border-border flex items-center justify-between">

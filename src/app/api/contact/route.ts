@@ -1,8 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { contactMessages } from "@/lib/db/schema";
+import { formRateLimiter, getClientIp, rateLimitResponse } from "@/lib/rate-limit";
 
 export async function POST(request: NextRequest) {
+  const limit = formRateLimiter.check(`contact:${getClientIp(request.headers)}`);
+  if (!limit.allowed) {
+    return rateLimitResponse(limit.retryAfterSec);
+  }
   try {
     const body = await request.json();
     const { name, email, subject, message } = body;

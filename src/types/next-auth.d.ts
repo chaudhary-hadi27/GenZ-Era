@@ -11,6 +11,7 @@ declare module "next-auth" {
             role: string;
             isPro: boolean;
             coins: number;
+            isActive?: boolean;
         };
     }
 
@@ -18,6 +19,7 @@ declare module "next-auth" {
         role?: string;
         isPro?: boolean;
         coins?: number;
+        isActive?: boolean;
     }
 }
 
@@ -27,5 +29,6 @@ declare module "next-auth/jwt" {
         role?: string;
         isPro?: boolean;
         coins?: number;
+        isActive?: boolean;
     }
 }

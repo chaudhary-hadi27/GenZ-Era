@@ -20,7 +20,6 @@ export const authOptions: NextAuthOptions = {
     GoogleProvider({
       clientId: process.env.GOOGLE_CLIENT_ID!,
       clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
-      allowDangerousEmailAccountLinking: true,
     }),
 
 
@@ -60,41 +59,58 @@ export const authOptions: NextAuthOptions = {
   session: { strategy: "jwt" },
 
   callbacks: {
-    async jwt({ token, user, trigger, session }) {
+    async jwt({ token, user }) {
       if (user) {
         token.id = user.id;
         token.role = user.role ?? "customer";
+        token.isActive = true;
       }
 
-      // Always fetch fresh status from DB to prevent stale UI issues
+      // Always reload role, active status, coins, and Pro status from DB;
+      // never merge client-supplied session fields into the JWT.
       if (token.id) {
         try {
           const { db } = await import("@/lib/db");
           const { users } = await import("@/lib/db/schema");
           const { eq } = await import("drizzle-orm");
-          const [dbUser] = await db.select({ coins: users.coins, isPro: users.isPro }).from(users).where(eq(users.id, token.id as string)).limit(1);
-          if (dbUser) {
+          const [dbUser] = await db
+            .select({
+              role: users.role,
+              isActive: users.isActive,
+              coins: users.coins,
+              isPro: users.isPro,
+            })
+            .from(users)
+            .where(eq(users.id, token.id as string))
+            .limit(1);
+
+          if (!dbUser || !dbUser.isActive) {
+            token.isActive = false;
+            token.role = "customer";
+            token.coins = 0;
+            token.isPro = false;
+          } else {
+            token.isActive = true;
+            token.role = dbUser.role ?? "customer";
             token.coins = dbUser.coins || 0;
             token.isPro = dbUser.isPro || false;
           }
-        } catch (e) {
+        } catch {
           // Silent fallback
         }
       }
 
-      // Allow client-side session update (e.g. after earning coins)
-      if (trigger === "update" && session) {
-        token = { ...token, ...session };
-      }
       return token;
     },
 
     async session({ session, token }) {
       if (token && session.user) {
-        session.user.id = token.id as string;
-        session.user.role = token.role as string;
-        session.user.isPro = token.isPro as boolean;
-        session.user.coins = token.coins as number;
+        const active = token.isActive !== false;
+        session.user.id = active ? (token.id as string) : "";
+        session.user.role = active ? (token.role as string) : "";
+        session.user.isPro = active ? Boolean(token.isPro) : false;
+        session.user.coins = active ? Number(token.coins ?? 0) : 0;
+        session.user.isActive = active;
       }
       return session;
     },

@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { reviews, users } from "@/lib/db/schema";
 import { eq, desc } from "drizzle-orm";
 import { z } from "zod";
+import { formRateLimiter, getClientIp, rateLimitResponse } from "@/lib/rate-limit";
 
 const ReviewSchema = z.object({
   productId: z.string().uuid(),
@@ -63,6 +64,10 @@ export async function GET(req: NextRequest) {
 
 // POST /api/reviews — submit review
 export async function POST(req: NextRequest) {
+  const limit = formRateLimiter.check(`reviews:${getClientIp(req.headers)}`);
+  if (!limit.allowed) {
+    return rateLimitResponse(limit.retryAfterSec);
+  }
   try {
     const body = await req.json();
     const parsed = ReviewSchema.parse(body);

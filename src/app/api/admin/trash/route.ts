@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { requireAdmin } from "@/lib/api-auth";
 import { db } from "@/lib/db";
 import { products, categories, orders, deals, coupons } from "@/lib/db/schema";
 import { isNotNull, lte, eq } from "drizzle-orm";
@@ -9,18 +8,15 @@ import { revalidatePath } from "next/cache";
 export const dynamic = "force-dynamic";
 
 export async function GET() {
-  const session = await getServerSession(authOptions);
-  if (!session || session.user?.role !== "admin") {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const { error } = await requireAdmin();
+  if (error) return error;
 
-  // Auto-cleanup: Hard delete items older than 15 days
+  // Auto-cleanup: Hard delete non-order items older than 15 days (orders are never permanently deleted)
   const cutoff = new Date(Date.now() - 15 * 24 * 60 * 60 * 1000);
   try {
     await Promise.all([
       db.delete(products).where(lte(products.deletedAt, cutoff)),
       db.delete(categories).where(lte(categories.deletedAt, cutoff)),
-      db.delete(orders).where(lte(orders.deletedAt, cutoff)),
       db.delete(deals).where(lte(deals.deletedAt, cutoff)),
       db.delete(coupons).where(lte(coupons.deletedAt, cutoff)),
     ]);
@@ -47,10 +43,8 @@ export async function GET() {
 }
 
 export async function PUT(req: NextRequest) {
-  const session = await getServerSession(authOptions);
-  if (!session || session.user?.role !== "admin") {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const { error } = await requireAdmin();
+  if (error) return error;
 
   const { id, type } = await req.json();
   if (!id || !type) return NextResponse.json({ error: "ID and type required" }, { status: 400 });
@@ -85,10 +79,8 @@ export async function PUT(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
-  const session = await getServerSession(authOptions);
-  if (!session || session.user?.role !== "admin") {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const { error } = await requireAdmin();
+  if (error) return error;
 
   const { id, type } = await req.json();
   if (!id || !type) return NextResponse.json({ error: "ID and type required" }, { status: 400 });
@@ -102,8 +94,10 @@ export async function DELETE(req: NextRequest) {
         await db.delete(categories).where(eq(categories.id, id));
         break;
       case "order":
-        await db.delete(orders).where(eq(orders.id, id));
-        break;
+        return NextResponse.json(
+          { error: "Orders cannot be permanently deleted." },
+          { status: 403 }
+        );
       case "deal":
         await db.delete(deals).where(eq(deals.id, id));
         break;

@@ -3,19 +3,21 @@ import { Plus_Jakarta_Sans, Syne, Inter, Roboto, Poppins, Outfit } from "next/fo
 import "./globals.css";
 import { getBrandSettings } from "@/lib/db/queries";
 import { Providers } from "./providers";
+import { safeJsonLd } from "@/lib/sanitize";
+import { getContrastColor, isLightColor, darkenColor } from "@/lib/colors";
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
   variable: "--font-jakarta",
   display: "swap",
-  weight: ["300", "400", "500", "600", "700", "800"],
+  weight: ["400", "500", "600", "700"],
 });
 
 const syne = Syne({
   subsets: ["latin"],
   variable: "--font-syne",
   display: "swap",
-  weight: ["400", "500", "600", "700", "800"],
+  weight: ["600", "700", "800"],
 });
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
@@ -23,34 +25,14 @@ const roboto = Roboto({ subsets: ["latin"], variable: "--font-roboto", weight: [
 const poppins = Poppins({ subsets: ["latin"], variable: "--font-poppins", weight: ["400", "500", "600", "700"], display: "swap" });
 const outfit = Outfit({ subsets: ["latin"], variable: "--font-outfit", display: "swap" });
 
-function getContrastColor(hexColor: string) {
-  const hex = hexColor.replace('#', '');
-  const r = parseInt(hex.substring(0, 2), 16) || 0;
-  const g = parseInt(hex.substring(2, 4), 16) || 0;
-  const b = parseInt(hex.substring(4, 6), 16) || 0;
-  const yiq = ((r * 299) + (g * 587) + (b * 114)) / 1000;
-  return yiq >= 128 ? '#000000' : '#ffffff';
-}
-
-/** Returns true if the color is too light to be readable on a white/light background */
-function isLightColor(hexColor: string): boolean {
-  const hex = hexColor.replace('#', '');
-  const r = parseInt(hex.substring(0, 2), 16) || 0;
-  const g = parseInt(hex.substring(2, 4), 16) || 0;
-  const b = parseInt(hex.substring(4, 6), 16) || 0;
-  // Relative luminance weighted check — anything above 160 is "too light" for white bg
-  const luminance = (r * 0.299 + g * 0.587 + b * 0.114);
-  return luminance > 160;
-}
-
-/** Darkens a hex color by a given percentage (0-100) */
-function darkenColor(hexColor: string, percent: number): string {
-  const hex = hexColor.replace('#', '');
-  const r = Math.max(0, Math.round((parseInt(hex.substring(0, 2), 16) || 0) * (1 - percent / 100)));
-  const g = Math.max(0, Math.round((parseInt(hex.substring(2, 4), 16) || 0) * (1 - percent / 100)));
-  const b = Math.max(0, Math.round((parseInt(hex.substring(4, 6), 16) || 0) * (1 - percent / 100)));
-  return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
-}
+const FONT_VARIABLES: Record<string, string> = {
+  jakarta: jakarta.variable,
+  syne: syne.variable,
+  inter: inter.variable,
+  roboto: roboto.variable,
+  poppins: poppins.variable,
+  outfit: outfit.variable,
+};
 
 export async function generateMetadata(): Promise<Metadata> {
   let brandName = "ShopOS";
@@ -94,10 +76,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     settings = { primaryColor: '#0f0f1a', accentColor: '#e94560', fontFamily: 'jakarta', theme: 'light' };
   }
 
+  const activeFontVariable =
+    FONT_VARIABLES[settings.fontFamily || "jakarta"] ?? jakarta.variable;
+
   return (
     <html lang="en" 
       data-theme={settings.theme || "light"}
-      className={`${jakarta.variable} ${syne.variable} ${inter.variable} ${roboto.variable} ${poppins.variable} ${outfit.variable}`}
+      className={activeFontVariable}
     >
       <head>
         <style dangerouslySetInnerHTML={{ __html: `
@@ -277,7 +262,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
-            __html: JSON.stringify([
+            __html: safeJsonLd([
               {
                 "@context": "https://schema.org",
                 "@type": "Organization",

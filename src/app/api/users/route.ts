@@ -7,6 +7,7 @@ import { getUserByEmail } from "@/lib/db/queries";
 import bcrypt from "bcryptjs";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
+import { getClientIp, rateLimitResponse, registerRateLimiter } from "@/lib/rate-limit";
 
 const RegisterSchema = z.object({
   name: z.string().min(2).max(100),
@@ -16,6 +17,10 @@ const RegisterSchema = z.object({
 
 // POST /api/users — register
 export async function POST(req: NextRequest) {
+  const limit = registerRateLimiter.check(getClientIp(req.headers));
+  if (!limit.allowed) {
+    return rateLimitResponse(limit.retryAfterSec);
+  }
   try {
     const body = await req.json();
     const parsed = RegisterSchema.parse(body);
@@ -50,7 +55,8 @@ export async function GET(req: NextRequest) {
 
   const { searchParams } = new URL(req.url);
   const search = searchParams.get("search");
-  const limit = Math.min(Number(searchParams.get("limit") ?? 50), 200);
+  const limit = Math.min(Math.max(1, Number(searchParams.get("limit") ?? 50) || 50), 100);
+  const offset = Math.max(0, Number(searchParams.get("offset") ?? 0) || 0);
 
   const rows = await db
     .select({
@@ -64,7 +70,8 @@ export async function GET(req: NextRequest) {
       isActive: users.isActive,
     })
     .from(users)
-    .limit(limit);
+    .limit(limit)
+    .offset(offset);
 
   return NextResponse.json({ users: rows });
 }

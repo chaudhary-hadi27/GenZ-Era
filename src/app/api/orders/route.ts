@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { createOrder, getAdminOrders, validateCoupon, applyCoupon, getProductById } from "@/lib/db/queries";
+import { createOrder, getAdminOrders, getActiveDeals, getProductById } from "@/lib/db/queries";
+import { calculateOrderPricing } from "@/lib/pricing";
 import { db } from "@/lib/db";
-import { users } from "@/lib/db/schema";
-import { eq } from "drizzle-orm";
+import { coupons, couponUsage, users } from "@/lib/db/schema";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
+import { formRateLimiter, getClientIp, rateLimitResponse } from "@/lib/rate-limit";
 
 const OrderSchema = z.object({
   items: z.array(z.object({
@@ -29,6 +31,10 @@ const OrderSchema = z.object({
 });
 
 export async function POST(req: NextRequest) {
+  const limit = formRateLimiter.check(`orders:${getClientIp(req.headers)}`);
+  if (!limit.allowed) {
+    return rateLimitResponse(limit.retryAfterSec);
+  }
   const session = await getServerSession(authOptions);
   const userId: string | null = session?.user?.id ?? null;
 
@@ -40,123 +46,91 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Payment receipt is required for digital payments" }, { status: 400 });
     }
 
-    // Fetch products and compute prices server-side (never trust client prices)
-    const productRows = await Promise.all(
-      parsed.items.map((item) => getProductById(item.productId))
-    );
+    // Fetch products, active deals, coupon, and user state for unified server-side pricing
+    const uniqueIds = [...new Set(parsed.items.map((item) => item.productId))];
+    const [productRows, activeDeals] = await Promise.all([
+      Promise.all(uniqueIds.map((id) => getProductById(id))),
+      getActiveDeals(),
+    ]);
 
-    // Validate stock and build line items
-    const lineItems = [];
-    for (let i = 0; i < parsed.items.length; i++) {
-      const item = parsed.items[i];
-      const product = productRows[i];
-      if (!product) {
-        return NextResponse.json(
-          { error: `Product not found: ${item.productId}` },
-          { status: 400 }
-        );
-      }
-      if (product.stock < item.quantity) {
-        return NextResponse.json(
-          { error: `Insufficient stock for ${product.name}` },
-          { status: 400 }
-        );
-      }
-
-      const coverImage = (product.images as Array<{ url: string; isCover: boolean }>)?.[0]?.url ?? "";
-      lineItems.push({
-        productId: product.id,
-        productSnapshot: {
-          name: product.name,
-          sku: product.sku,
-          imageUrl: coverImage,
-          selectedVariants: item.selectedVariants,
-        },
-        quantity: item.quantity,
-        unitPriceInPaisa: product.priceInPaisa,
-      });
+    const productsById = new Map<string, NonNullable<(typeof productRows)[number]>>();
+    for (const p of productRows) {
+      if (p) productsById.set(p.id, p);
     }
 
-    const subtotalInPaisa = lineItems.reduce(
-      (sum, i) => sum + i.unitPriceInPaisa * i.quantity,
-      0
-    );
-
-    // Validate coupon
-    let discountInPaisa = 0;
-    let couponId: string | undefined;
-    let couponCode: string | undefined;
-
+    let couponRow: typeof coupons.$inferSelect | null = null;
+    let couponUsageCountByUser = 0;
     if (parsed.couponCode) {
-      const { valid, coupon, error } = await validateCoupon(
-        parsed.couponCode,
-        userId,
-        subtotalInPaisa
-      );
-      if (!valid) {
-        return NextResponse.json({ error }, { status: 400 });
+      const codeUpper = parsed.couponCode.trim().toUpperCase();
+      const [foundCoupon] = await db
+        .select()
+        .from(coupons)
+        .where(
+          and(
+            eq(coupons.code, codeUpper),
+            eq(coupons.isActive, true),
+            isNull(coupons.deletedAt)
+          )
+        )
+        .limit(1);
+
+      if (!foundCoupon) {
+        return NextResponse.json({ error: "Invalid coupon code" }, { status: 400 });
       }
-      if (coupon) {
-        discountInPaisa = applyCoupon(subtotalInPaisa, coupon);
-        couponId = coupon.id;
-        couponCode = coupon.code;
+      couponRow = foundCoupon;
+
+      if (userId) {
+        const [usage] = await db
+          .select({ count: sql<number>`count(*)::int` })
+          .from(couponUsage)
+          .where(and(eq(couponUsage.couponId, foundCoupon.id), eq(couponUsage.userId, userId)));
+        couponUsageCountByUser = usage?.count ?? 0;
       }
     }
 
-    // Handle Coin Discount (1 coin = Rs. 1 = 100 paisa)
-    let coinDiscountInPaisa = 0;
-    if (userId && parsed.useCoins) {
+    let userCoins = 0;
+    let userIsPro = false;
+    if (userId) {
       const dbUser = await db.query.users.findFirst({
         where: eq(users.id, userId),
-        columns: { coins: true }
+        columns: { coins: true, isPro: true },
       });
-      if (dbUser && dbUser.coins > 0) {
-        // Can't use more coins than order total
-        const remainingPaisa = subtotalInPaisa - discountInPaisa;
-        const maxCoinsCanUse = Math.floor(remainingPaisa / 100);
-        const coinsToUse = Math.min(dbUser.coins, maxCoinsCanUse);
-        if (coinsToUse > 0) {
-          coinDiscountInPaisa = coinsToUse * 100;
-          const { addCoins } = await import("@/lib/db/queries");
-          await addCoins(userId, -coinsToUse, "spent_on_order");
-        }
-      }
+      userCoins = dbUser?.coins ?? 0;
+      userIsPro = dbUser?.isPro ?? false;
     }
 
-    const totalInPaisa = subtotalInPaisa - discountInPaisa - coinDiscountInPaisa;
+    const pricing = calculateOrderPricing({
+      items: parsed.items,
+      productsById,
+      activeDeals,
+      coupon: couponRow,
+      couponUsageCountByUser,
+      userId,
+      userIsPro,
+      userCoins,
+      useCoins: Boolean(parsed.useCoins),
+    });
+
+    if (!pricing.ok) {
+      return NextResponse.json({ error: pricing.error }, { status: 400 });
+    }
 
     const order = await createOrder({
       userId,
       shippingAddress: parsed.shippingAddress,
-      items: lineItems,
-      subtotalInPaisa,
-      discountInPaisa: discountInPaisa + coinDiscountInPaisa,
-      totalInPaisa,
+      items: pricing.lineItems,
+      subtotalInPaisa: pricing.subtotalInPaisa,
+      discountInPaisa: pricing.discountInPaisa,
+      totalInPaisa: pricing.totalInPaisa,
       paymentMethod: parsed.paymentMethod,
       paymentReceiptUrl: parsed.paymentReceiptUrl,
       paymentReceiptPublicId: parsed.paymentReceiptPublicId,
       source: parsed.source,
-      couponId,
-      couponCode,
+      couponId: pricing.couponId,
+      couponCode: pricing.couponCode,
+      coinsUsed: pricing.coinsUsed,
       notes: parsed.notes,
     });
-
-    // Award coins: 10 coins per product item (20 for Pro members)
-    if (userId) {
-      const { addCoins } = await import("@/lib/db/queries");
-      const dbUser = await db.query.users.findFirst({
-        where: eq(users.id, userId),
-        columns: { isPro: true }
-      });
-      const isPro = dbUser?.isPro || false;
-      
-      const totalQuantity = parsed.items.reduce((sum, item) => sum + item.quantity, 0);
-      const coinsEarned = totalQuantity * (isPro ? 20 : 10);
-      
-      if (coinsEarned > 0) {
-        await addCoins(userId, coinsEarned, "order_reward", order.id);
-      }
-    }
 
     return NextResponse.json({ order }, { status: 201 });
   } catch (e) {
@@ -177,8 +151,8 @@ export async function GET(req: NextRequest) {
 
   const { searchParams } = new URL(req.url);
   const status = searchParams.get("status") ?? undefined;
-  const limit = Math.min(Number(searchParams.get("limit") ?? 20), 100);
-  const offset = Number(searchParams.get("offset") ?? 0);
+  const limit = Math.min(Math.max(1, Number(searchParams.get("limit") ?? 20) || 20), 100);
+  const offset = Math.max(0, Number(searchParams.get("offset") ?? 0) || 0);
 
   try {
     const result = await getAdminOrders({ status, limit, offset });
@@ -189,7 +163,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-// DELETE /api/orders — customer deletes own order history
+// DELETE /api/orders — customer soft-hides own delivered/cancelled order history (never permanently deletes)
 export async function DELETE(req: NextRequest) {
   const session = await getServerSession(authOptions);
   const userId: string | null = session?.user?.id ?? null;
@@ -199,35 +173,31 @@ export async function DELETE(req: NextRequest) {
 
   try {
     const { orderId, clearAll } = await req.json();
-    const { orders, orderItems } = await import("@/lib/db/schema");
-    const { and, eq: eq2 } = await import("drizzle-orm");
+    const { orders } = await import("@/lib/db/schema");
+    const { and: and2, eq: eq2, inArray: inArray2, isNull: isNull2 } = await import("drizzle-orm");
 
     if (clearAll) {
-      // Delete all orders for this user that are delivered or cancelled
-      const userOrders = await db
-        .select({ id: orders.id, status: orders.status })
-        .from(orders)
-        .where(eq2(orders.userId, userId));
-      
-      const deletableOrders = userOrders.filter(
-        (o) => o.status === "delivered" || o.status === "cancelled"
-      );
-      
-      for (const o of deletableOrders) {
-        await db.delete(orderItems).where(eq2(orderItems.orderId, o.id));
-        await db.delete(orders).where(eq2(orders.id, o.id));
-      }
-      
-      return NextResponse.json({ deleted: deletableOrders.length });
+      const hidden = await db
+        .update(orders)
+        .set({ deletedAt: new Date() })
+        .where(
+          and2(
+            eq2(orders.userId, userId),
+            isNull2(orders.deletedAt),
+            inArray2(orders.status, ["delivered", "cancelled"])
+          )
+        )
+        .returning({ id: orders.id });
+
+      return NextResponse.json({ deleted: hidden.length });
     }
 
     if (!orderId) {
       return NextResponse.json({ error: "orderId required" }, { status: 400 });
     }
 
-    // Verify ownership and status
     const order = await db.query.orders.findFirst({
-      where: and(eq2(orders.id, orderId), eq2(orders.userId, userId)),
+      where: and2(eq2(orders.id, orderId), eq2(orders.userId, userId), isNull2(orders.deletedAt)),
     });
 
     if (!order) {
@@ -241,8 +211,10 @@ export async function DELETE(req: NextRequest) {
       );
     }
 
-    await db.delete(orderItems).where(eq2(orderItems.orderId, orderId));
-    await db.delete(orders).where(eq2(orders.id, orderId));
+    await db
+      .update(orders)
+      .set({ deletedAt: new Date() })
+      .where(and2(eq2(orders.id, orderId), eq2(orders.userId, userId)));
 
     return NextResponse.json({ ok: true });
   } catch (e) {

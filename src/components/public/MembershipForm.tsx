@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { uploadFile } from "@/lib/upload-client";
 import { cn } from "@/lib/utils";
 
 interface PaymentMethod {
@@ -45,12 +46,7 @@ export function MembershipForm({ methods, pricingOptions = [] }: MembershipFormP
     if (!file || !selectedMethod || !activeDuration) return;
     setStatus("uploading");
     try {
-      const fd = new FormData();
-      fd.append("file", file);
-      fd.append("type", "receipt");
-      const uploadRes = await fetch("/api/upload", { method: "POST", body: fd });
-      const uploadData = await uploadRes.json();
-      if (!uploadRes.ok) throw new Error("Upload failed");
+      const uploadData = await uploadFile(file, "receipt");
       setStatus("submitting");
       const submitRes = await fetch("/api/membership/request", {
         method: "POST",

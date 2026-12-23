@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { requireAdmin } from "@/lib/api-auth";
 import { uploadProductImage, uploadBrandImage, uploadHeroVideo, deleteImage } from "@/lib/cloudinary";
 
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5 MB
@@ -10,10 +9,8 @@ const ALLOWED_VIDEO_TYPES = ["video/mp4", "video/webm", "video/quicktime"];
 
 // POST /api/upload
 export async function POST(req: NextRequest) {
-  const session = await getServerSession(authOptions);
-  if (!session || session.user?.role !== "admin") {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const { error } = await requireAdmin();
+  if (error) return error;
 
   try {
     const formData = await req.formData();
@@ -71,10 +68,8 @@ export async function POST(req: NextRequest) {
 
 // DELETE /api/upload — remove image from Cloudinary
 export async function DELETE(req: NextRequest) {
-  const session = await getServerSession(authOptions);
-  if (!session || session.user?.role !== "admin") {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const { error } = await requireAdmin();
+  if (error) return error;
 
   try {
     const { publicId } = await req.json();

@@ -2,6 +2,7 @@ import { getPublishedBlogPosts, getBrandSettings } from "@/lib/db/queries";
 import Image from "next/image";
 import Link from "next/link";
 import { Metadata } from "next";
+import { safeJsonLd } from "@/lib/sanitize";
 
 export async function generateMetadata(): Promise<Metadata> {
   const s = await getBrandSettings();
@@ -38,7 +39,7 @@ export default async function BlogPage() {
     <div className="container py-8 max-w-6xl">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
       
       <div className="text-center max-w-2xl mx-auto mb-12">

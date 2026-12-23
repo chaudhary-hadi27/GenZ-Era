@@ -6,9 +6,19 @@ export function cn(...inputs: ClassValue[]) {
   return clsx(inputs);
 }
 
+/** Convert paisa → readable Rs string: 780000 → "7,800" */
+export function paisaToRs(paisa: number): string {
+  return (paisa / 100).toLocaleString("en-PK");
+}
+
+/** Rs → paisa: 7800 → 780000 */
+export function rsToPaisa(rs: number): number {
+  return Math.round(rs * 100);
+}
+
 /** Format paisa to Rs. display */
 export function formatPrice(paisa: number): string {
-  return `Rs. ${(paisa / 100).toLocaleString("en-PK")}`;
+  return `Rs. ${paisaToRs(paisa)}`;
 }
 
 /** Calculate discount percentage */

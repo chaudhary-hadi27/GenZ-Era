@@ -1,7 +1,7 @@
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import { authOptions } from "@/lib/auth";
-import { getOrdersByUser, getOrderWithItems, getUserWishlist } from "@/lib/db/queries";
+import { getOrdersWithItemsByUser, getUserWishlist } from "@/lib/db/queries";
 import { db } from "@/lib/db";
 import { users, coinTransactions } from "@/lib/db/schema";
 import { eq, desc } from "drizzle-orm";
@@ -17,25 +17,22 @@ export default async function AccountPage() {
 
   const userId = (session.user as any).id as string;
 
-  const [dbUserRes, ordersRaw, wishlistItems, coinHistory] = await Promise.all([
+  const [dbUserRes, orders, wishlistItems, coinHistory] = await Promise.all([
     db.select({ coins: users.coins, isPro: users.isPro, createdAt: users.createdAt }).from(users).where(eq(users.id, userId)).limit(1),
-    getOrdersByUser(userId),
+    getOrdersWithItemsByUser(userId, 10, 0),
     getUserWishlist(userId),
-    db.select().from(coinTransactions).where(eq(coinTransactions.userId, userId))
+    db.select({
+      id: coinTransactions.id,
+      amount: coinTransactions.amount,
+      reason: coinTransactions.reason,
+      createdAt: coinTransactions.createdAt,
+    }).from(coinTransactions).where(eq(coinTransactions.userId, userId))
       .orderBy(desc(coinTransactions.createdAt)).limit(10),
   ]);
 
   const dbUser = dbUserRes[0] || { coins: 0, isPro: false, createdAt: new Date() };
   const coins = dbUser.coins;
   const isPro = dbUser.isPro;
-
-  // Populate orders with items for the OrderDetailClient
-  const orders = await Promise.all(
-    ordersRaw.map(async (o) => {
-      const populated = await getOrderWithItems(o.id);
-      return (populated || { ...o, items: [] }) as any;
-    })
-  );
 
   return (
     <div className="container-pad py-10 max-w-5xl">
