@@ -45,7 +45,7 @@ export default async function HomePage() {
   // Find the nearest-expiring active deal for countdown
   const flashDeal = deals.find((d) => d.endsAt);
   const totalOrders = ordersStat[0]?.count ?? 0;
-  const displayOrders = Math.max(5000, 5000 + totalOrders);
+  const displayOrders = totalOrders;
 
   return (
     <>

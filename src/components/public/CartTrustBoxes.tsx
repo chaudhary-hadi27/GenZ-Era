@@ -2,15 +2,23 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { LiveBuyerCounter } from "./LiveBuyerCounter";
 
-interface CartTrustBoxesProps {
-  productIds: string[];
+interface BlogTeaser {
+  id: string;
+  slug: string;
+  title: string;
+  coverImageUrl?: string | null;
+  excerpt?: string | null;
+  authorName?: string | null;
 }
 
-export function CartTrustBoxes({ productIds }: CartTrustBoxesProps) {
+interface CartTrustBoxesProps {
+  productIds?: string[];
+}
+
+export function CartTrustBoxes(_props: CartTrustBoxesProps) {
   const [whatsappLink, setWhatsappLink] = useState<string | null>(null);
-  const [blogs, setBlogs] = useState<any[]>([]);
+  const [blogs, setBlogs] = useState<BlogTeaser[]>([]);
 
   useEffect(() => {
     // Fetch settings for WhatsApp link
@@ -61,20 +69,7 @@ export function CartTrustBoxes({ productIds }: CartTrustBoxesProps) {
         </a>
       ) : null}
 
-      {/* Box 2: Viewing Counter (Urgency) */}
-      <div className="flex flex-col gap-1.5 bg-red-50/80 border border-red-200/60 rounded-2xl p-3 shadow-sm">
-        <div className="flex items-center gap-2">
-          <span className="inline-block w-2 h-2 bg-red-500 rounded-full animate-pulse shadow-[0_0_8px_rgba(239,68,68,0.6)] shrink-0" />
-          <span className="text-[12px] font-bold text-red-700 leading-snug">
-            Items in your cart are in high demand
-          </span>
-        </div>
-        <div className="-mt-1">
-          <LiveBuyerCounter productIds={productIds} className="mt-2 mb-0.5" />
-        </div>
-      </div>
-
-      {/* Box 3: Blog Teasers (SEO & Engagement) */}
+      {/* Box 2: Blog Teasers (SEO & Engagement) */}
       {blogs.length > 0 && (
         <div className="bg-blue-50/50 border border-blue-100 rounded-2xl p-3 shadow-sm mt-1">
           <div className="flex items-center justify-between mb-2.5">

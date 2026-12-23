@@ -4,7 +4,6 @@ import { Footer } from "@/components/public/Footer";
 import { CartDrawer } from "@/components/public/CartDrawer";
 import { PWAInstallPopup } from "@/components/public/PWAInstallPopup";
 import { WhatsAppButton } from "@/components/public/WhatsAppButton";
-import { LiveSalesPopup } from "@/components/public/LiveSalesPopup";
 
 export default async function PublicLayout({
   children,
@@ -39,9 +38,6 @@ export default async function PublicLayout({
       {settings.whatsappNumber && (
         <WhatsAppButton number={settings.whatsappNumber} />
       )}
-
-      {/* Fake Live Sales Notification */}
-      <LiveSalesPopup />
 
       {/* Client-side cart drawer — reads Zustand */}
       <CartDrawer freeShippingThreshold={settings.freeShippingThreshold * 100} />

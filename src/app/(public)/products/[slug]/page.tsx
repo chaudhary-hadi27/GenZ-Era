@@ -24,7 +24,6 @@ import { ViewTracker } from "@/components/public/ViewTracker";
 import { Suspense } from "react";
 import { SameCategoryProducts, OtherCategoryProducts } from "@/components/public/CategoryProducts";
 import { WishlistButton } from "@/components/public/WishlistButton";
-import { LiveBuyerCounter } from "@/components/public/LiveBuyerCounter";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -162,14 +161,13 @@ export default async function ProductPage({ params }: Props) {
                   size="sm"
                 />
               )}
-              <div className="flex items-center gap-3">
-                {product.totalSales > 10 && (
+              {product.totalSales > 10 && (
+                <div className="flex items-center gap-3">
                   <span className="text-[10px] font-bold text-accent bg-accent/8 px-2 py-0.5 rounded-full border border-accent/10">
                     🔥 {product.totalSales}+ sold
                   </span>
-                )}
-                <LiveBuyerCounter productId={product.id} className="transform scale-[0.85] origin-left -ml-2" />
-              </div>
+                </div>
+              )}
             </div>
 
             {/* Price */}
