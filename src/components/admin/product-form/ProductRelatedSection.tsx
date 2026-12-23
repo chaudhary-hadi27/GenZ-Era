@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { X } from "lucide-react";
 
 export interface RelatedProductItem {
   id: string;
@@ -81,9 +82,10 @@ export function ProductRelatedSection({
               <button
                 type="button"
                 onClick={() => onRemoveRelated(p.id)}
+                aria-label="Remove related product"
                 className="text-red-500 hover:text-red-700"
               >
-                ✕
+                <X className="w-3 h-3" />
               </button>
             </div>
           ))}

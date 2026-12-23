@@ -1,32 +1,40 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
+import { Heart } from "lucide-react";
+import { wishlistStore } from "@/lib/wishlist-store";
 
-export function WishlistButton({ productId, className = "", iconSize = "text-xl" }: { productId: string, className?: string, iconSize?: string }) {
-  const { data: session, status } = useSession();
-  const [isWished, setIsWished] = useState(false);
-  const [loading, setLoading] = useState(false);
+export function WishlistButton({
+  productId,
+  className = "",
+  iconSize = "w-4 h-4",
+}: {
+  productId: string;
+  className?: string;
+  iconSize?: string;
+}) {
+  const { status } = useSession();
   const router = useRouter();
+  const [popping, setPopping] = useState(false);
+
+  const isWished = useSyncExternalStore(
+    wishlistStore.subscribe,
+    () => wishlistStore.has(productId),
+    () => false
+  );
 
   useEffect(() => {
-    // Basic local state hydration if logged in
-    // Ideally we should inject initial state, but a quick ping works to sync UI
     if (status === "authenticated") {
-      fetch("/api/wishlists")
-        .then((r) => r.json())
-        .then((data) => {
-          if (data.items?.some((p: any) => p.id === productId)) {
-            setIsWished(true);
-          }
-        })
-        .catch(() => {});
+      wishlistStore.ensureLoaded();
+    } else if (status === "unauthenticated") {
+      wishlistStore.reset();
     }
-  }, [status, productId]);
+  }, [status]);
 
   async function toggleWishlist(e: React.MouseEvent) {
-    e.preventDefault(); // prevent triggering parent links if inside one
+    e.preventDefault();
     e.stopPropagation();
 
     if (status === "unauthenticated") {
@@ -34,42 +42,30 @@ export function WishlistButton({ productId, className = "", iconSize = "text-xl"
       return;
     }
 
-    setLoading(true);
-    try {
-      if (isWished) {
-        await fetch(`/api/wishlists?productId=${productId}`, { method: "DELETE" });
-        setIsWished(false);
-      } else {
-        await fetch("/api/wishlists", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ productId }),
-        });
-        setIsWished(true);
-      }
-      router.refresh(); // optionally refresh Server Components if needed
-    } catch (err) {
-      console.error("Failed to toggle wishlist");
-    } finally {
-      setLoading(false);
-    }
+    setPopping(true);
+    setTimeout(() => setPopping(false), 200);
+    await wishlistStore.toggle(productId);
   }
 
   return (
     <button
+      type="button"
       onClick={toggleWishlist}
-      disabled={loading || status === "loading"}
-      className={`relative rounded-full flex items-center justify-center transition-all ${
-        isWished 
-          ? "bg-red-50 text-red-500 border border-red-200 hover:bg-red-100" 
-          : "bg-surface text-muted border border-border hover:bg-surface hover:text-red-500 hover:border-red-200"
-      } ${className} ${loading ? "opacity-50" : ""}`}
+      className={`relative rounded-full flex items-center justify-center transition-all duration-150 active:scale-90 ${
+        isWished
+          ? "bg-red-50 text-red-500 border border-red-200 hover:bg-red-100 shadow-sm"
+          : "bg-surface/90 backdrop-blur-sm text-muted border border-border hover:bg-surface hover:text-red-500 hover:border-red-200"
+      } ${className}`}
       title={isWished ? "Remove from Wishlist" : "Add to Wishlist"}
-      aria-label="Toggle Wishlist"
+      aria-label={isWished ? "Remove from Wishlist" : "Add to Wishlist"}
+      aria-pressed={isWished}
     >
-      <span className={`${iconSize} leading-none ${isWished ? "animate-pulse" : ""}`}>
-        {isWished ? "❤️" : "🤍"}
-      </span>
+      <Heart
+        className={`${iconSize} transition-transform duration-150 ${
+          popping ? "scale-125" : "scale-100"
+        } ${isWished ? "fill-red-500 text-red-500" : "text-current"}`}
+        strokeWidth={2}
+      />
     </button>
   );
 }

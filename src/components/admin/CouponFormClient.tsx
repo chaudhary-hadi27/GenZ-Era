@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Dices, Pencil, Save, Ticket } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { Input, Select } from "@/components/ui/Input";
@@ -104,13 +105,13 @@ export function CouponFormClient({ coupon }: { coupon?: Coupon }) {
       {coupon ? (
         <button
           onClick={() => setOpen(true)}
-          className="text-xs text-brand hover:underline font-bold px-2.5 py-1 rounded bg-surface border border-border"
+          className="text-xs text-brand hover:underline font-bold px-2.5 py-1 rounded bg-surface border border-border inline-flex items-center gap-1"
         >
-          ✎ Edit
+          <Pencil className="w-3 h-3" /> Edit
         </button>
       ) : (
-        <Button onClick={() => setOpen(true)} variant="secondary" size="md">
-          🎟️ New Coupon
+        <Button onClick={() => setOpen(true)} variant="secondary" size="md" className="inline-flex items-center gap-1.5">
+          <Ticket className="w-4 h-4" /> New Coupon
         </Button>
       )}
 
@@ -121,7 +122,7 @@ export function CouponFormClient({ coupon }: { coupon?: Coupon }) {
       >
         {success ? (
           <div className="text-center py-8">
-            <div className="text-4xl mb-3">🎟️</div>
+            <Ticket className="w-10 h-10 text-accent mx-auto mb-3" />
             <p className="font-bold text-brand">
               {coupon ? "Coupon updated successfully!" : "Coupon created successfully!"}
             </p>
@@ -139,8 +140,8 @@ export function CouponFormClient({ coupon }: { coupon?: Coupon }) {
                   className="input flex-1 font-mono tracking-widest bg-surface border border-border px-3 py-2 rounded-xl text-sm w-full"
                 />
                 {!coupon && (
-                  <Button onClick={generateCode} variant="secondary" size="sm">
-                    🎲 Random
+                  <Button onClick={generateCode} variant="secondary" size="sm" className="inline-flex items-center gap-1">
+                    <Dices className="w-3.5 h-3.5" /> Random
                   </Button>
                 )}
               </div>
@@ -214,8 +215,8 @@ export function CouponFormClient({ coupon }: { coupon?: Coupon }) {
                 <Button onClick={() => setOpen(false)} variant="secondary">
                   Cancel
                 </Button>
-                <Button onClick={save} loading={saving} variant="primary">
-                  {coupon ? "Save Changes" : "💾 Create Coupon"}
+                <Button onClick={save} loading={saving} variant="primary" className="inline-flex items-center gap-1.5">
+                  {coupon ? "Save Changes" : (<><Save className="w-4 h-4" /> Create Coupon</>)}
                 </Button>
               </div>
             </div>

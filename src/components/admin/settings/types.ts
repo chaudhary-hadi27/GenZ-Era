@@ -20,6 +20,7 @@ export type HeroProductConfig = {
   x: number;
   y: number;
   blur?: number;
+  overlayOpacity?: number;
 };
 
 export type MarketingModule = {

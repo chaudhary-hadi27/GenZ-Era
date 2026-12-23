@@ -10,6 +10,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { OrderDetailClient } from "@/components/public/OrderDetailClient";
 import { UserNotifications } from "@/components/public/UserNotifications";
+import { Heart } from "lucide-react";
 
 export default async function AccountPage() {
   const session = await getServerSession(authOptions);
@@ -137,7 +138,7 @@ export default async function AccountPage() {
           {/* Wishlist Sidebar Widget */}
           <div className="card">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="font-bold text-base text-main">❤️ Wishlist ({wishlistItems.length})</h2>
+              <h2 className="font-bold text-base text-main flex items-center gap-2"><Heart className="w-4 h-4 text-red-500 fill-red-500" /> Wishlist ({wishlistItems.length})</h2>
               {wishlistItems.length > 0 && (
                 <Link href="/wishlist" className="text-xs text-accent font-semibold hover:underline">
                   View All
@@ -146,7 +147,7 @@ export default async function AccountPage() {
             </div>
             {wishlistItems.length === 0 ? (
               <div className="text-center py-6 bg-glass rounded-xl border border-border dashed">
-                <span className="text-2xl opacity-50 block mb-2">🤍</span>
+                <Heart className="w-6 h-6 text-muted mx-auto mb-2 opacity-60" />
                 <p className="text-muted text-xs">Save products you love here.</p>
               </div>
             ) : (

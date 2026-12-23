@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useCallback, useEffect } from "react";
+import { Check, Search } from "lucide-react";
 
 interface LogoCropModalProps {
   file: File;
@@ -189,7 +190,7 @@ export function LogoCropModal({ file, onCrop, onCancel }: LogoCropModalProps) {
 
         {/* Zoom slider */}
         <div className="flex items-center gap-3 mb-5 px-2">
-          <span className="text-xs text-muted font-medium w-8">🔍</span>
+          <span className="text-xs text-muted font-medium w-8 flex items-center justify-center"><Search className="w-3.5 h-3.5" /></span>
           <input
             type="range"
             min="0.5"
@@ -219,9 +220,9 @@ export function LogoCropModal({ file, onCrop, onCancel }: LogoCropModalProps) {
           </button>
           <button
             onClick={handleApply}
-            className="flex-1 px-4 py-2.5 text-sm font-bold text-white bg-accent rounded-xl hover:brightness-110 transition-all shadow-lg shadow-accent/20"
+            className="flex-1 px-4 py-2.5 text-sm font-bold text-white bg-accent rounded-xl hover:brightness-110 transition-all shadow-lg shadow-accent/20 inline-flex items-center justify-center gap-1.5"
           >
-            ✓ Apply Crop
+            <Check className="w-4 h-4" /> Apply Crop
           </button>
         </div>
       </div>

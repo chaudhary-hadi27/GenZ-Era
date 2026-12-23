@@ -3,7 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { getApprovedReviews, submitReview, approveReview, getBrandSettings } from "@/lib/db/queries";
 import { db } from "@/lib/db";
-import { reviews, users } from "@/lib/db/schema";
+import { products, reviews, users } from "@/lib/db/schema";
 import { eq, desc } from "drizzle-orm";
 import { z } from "zod";
 import { formRateLimiter, getClientIp, rateLimitResponse } from "@/lib/rate-limit";
@@ -18,15 +18,50 @@ const ReviewSchema = z.object({
   imagePublicId: z.string().max(255).nullish(),
 });
 
-// GET /api/reviews?productId=xxx
+// GET /api/reviews?productId=xxx OR /api/reviews?all=true (admin single-query)
 export async function GET(req: NextRequest) {
-  const productId = new URL(req.url).searchParams.get("productId");
-  if (!productId) {
-    return NextResponse.json({ error: "productId required" }, { status: 400 });
-  }
+  const { searchParams } = new URL(req.url);
+  const all = searchParams.get("all") === "true";
+  const productId = searchParams.get("productId");
 
   const session = await getServerSession(authOptions);
   const isAdmin = session?.user?.role === "admin";
+
+  if (all) {
+    if (!isAdmin) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const limit = Math.min(Math.max(1, Number(searchParams.get("limit") ?? 100) || 100), 200);
+    const offset = Math.max(0, Number(searchParams.get("offset") ?? 0) || 0);
+
+    const rows = await db
+      .select({
+        id: reviews.id,
+        productId: reviews.productId,
+        productName: products.name,
+        userId: reviews.userId,
+        userName: users.name,
+        guestName: reviews.guestName,
+        rating: reviews.rating,
+        title: reviews.title,
+        comment: reviews.comment,
+        isApproved: reviews.isApproved,
+        isFeatured: reviews.isFeatured,
+        createdAt: reviews.createdAt,
+      })
+      .from(reviews)
+      .leftJoin(products, eq(reviews.productId, products.id))
+      .leftJoin(users, eq(reviews.userId, users.id))
+      .orderBy(desc(reviews.createdAt))
+      .limit(limit)
+      .offset(offset);
+
+    return NextResponse.json({ reviews: rows });
+  }
+
+  if (!productId) {
+    return NextResponse.json({ error: "productId required" }, { status: 400 });
+  }
 
   // Check if moderation is enabled
   const settings = await getBrandSettings();

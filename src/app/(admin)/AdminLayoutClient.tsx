@@ -1,8 +1,17 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { AdminSidebar } from "@/components/admin/AdminSidebar";
+import dynamic from "next/dynamic";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { AlertCircle, Menu, Search } from "lucide-react";
+import { AdminSidebar } from "@/components/admin/AdminSidebar";
+import { QuickCreateMenu } from "@/components/admin/ui/QuickCreateMenu";
+
+const GlobalSearchModal = dynamic(
+  () => import("@/components/admin/ui/GlobalSearchModal").then((m) => m.GlobalSearchModal),
+  { ssr: false }
+);
 
 interface Props {
   children: React.ReactNode;
@@ -13,36 +22,34 @@ interface Props {
 
 export function AdminLayoutClient({ children, brandName, logoUrl, userName }: Props) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [needsActionCount, setNeedsActionCount] = useState<number | null>(null);
   const pathname = usePathname();
 
-  // Close sidebar on navigation
   useEffect(() => {
-    setIsSidebarOpen(false);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearchOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  useEffect(() => {
+    fetch("/api/admin/overview")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { needsAction?: { total?: number } } | null) => {
+        if (typeof data?.needsAction?.total === "number") {
+          setNeedsActionCount(data.needsAction.total);
+        }
+      })
+      .catch(() => {});
   }, [pathname]);
 
   return (
     <div className="flex min-h-screen bg-surface">
-      {/* Mobile Top Header */}
-      <header className="lg:hidden fixed top-0 left-0 right-0 h-16 bg-brand z-30 flex items-center px-4 justify-between border-b border-white/10 shadow-lg">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg flex items-center justify-center text-white font-bold text-sm" style={{ background: "var(--accent)" }}>
-            {brandName.charAt(0)}
-          </div>
-          <div className="flex flex-col">
-            <span className="font-display font-bold text-on-brand text-[13px] leading-tight">{brandName}</span>
-            <span className="text-[10px] text-on-brand opacity-50 font-medium uppercase tracking-widest leading-tight">
-              {pathname.split("/").pop()?.replace("-", " ") || "Admin"}
-            </span>
-          </div>
-        </div>
-        <button
-          onClick={() => setIsSidebarOpen(true)}
-          className="p-2 text-on-brand hover:bg-white/10 rounded-xl transition-colors"
-        >
-          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
-        </button>
-      </header>
-
       <AdminSidebar
         brandName={brandName}
         logoUrl={logoUrl}
@@ -51,9 +58,51 @@ export function AdminLayoutClient({ children, brandName, logoUrl, userName }: Pr
         userName={userName}
       />
 
-      <main className="flex-1 overflow-auto pt-16 lg:pt-0">
-        {children}
-      </main>
+      <div className="flex-1 flex flex-col min-w-0">
+        <header className="sticky top-0 z-30 h-14 bg-surface/95 backdrop-blur-sm border-b border-border px-4 md:px-6 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <button
+              type="button"
+              onClick={() => setIsSidebarOpen(true)}
+              className="lg:hidden p-2 text-brand hover:bg-glass rounded-xl transition-colors"
+              aria-label="Open menu"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSearchOpen(true)}
+              className="flex items-center gap-2 px-3 py-1.5 rounded-xl border border-border bg-glass hover:border-accent/40 text-xs text-muted w-full max-w-xs transition-colors"
+            >
+              <Search className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate flex-1 text-left">
+                Search orders, products, customers…
+              </span>
+              <kbd className="hidden sm:inline-block text-[10px] px-1.5 py-0.5 rounded bg-surface border border-border font-mono">
+                Ctrl+K
+              </kbd>
+            </button>
+          </div>
+
+          <div className="flex items-center gap-2.5 shrink-0">
+            {needsActionCount !== null && needsActionCount > 0 && (
+              <Link
+                href="/admin"
+                className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition-colors"
+              >
+                <AlertCircle className="w-3.5 h-3.5" />
+                <span>{needsActionCount} needs action</span>
+              </Link>
+            )}
+            <QuickCreateMenu />
+          </div>
+        </header>
+
+        <main className="flex-1 overflow-auto">{children}</main>
+      </div>
+
+      <GlobalSearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
     </div>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Check, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface Props {
@@ -111,18 +112,20 @@ export function AdminOrderStatusUpdate({ orderId, currentStatus, currentTracking
           <button
             onClick={handleTrackingSave}
             disabled={loading}
+            aria-label="Save tracking number"
             className="p-1 text-[10px] bg-success/10 text-success rounded hover:bg-success/20 transition-colors"
           >
-            ✓
+            <Check className="w-3 h-3" />
           </button>
           <button
             onClick={() => {
               setTrackingNumber(currentTracking || "");
               setShowTrackingInput(false);
             }}
+            aria-label="Cancel tracking edit"
             className="p-1 text-[10px] bg-muted/10 text-muted rounded hover:bg-muted/20 transition-colors"
           >
-            ✕
+            <X className="w-3 h-3" />
           </button>
         </div>
       ) : (

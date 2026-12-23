@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
+import { requireAdmin } from "@/lib/api-auth";
 import { getBrandSettings, updateBrandSettings } from "@/lib/db/queries";
 import { revalidatePath } from "next/cache";
 
@@ -19,10 +18,8 @@ export async function GET() {
 
 // PATCH /api/settings — admin only
 export async function PATCH(req: NextRequest) {
-  const session = await getServerSession(authOptions);
-  if (!session || session.user?.role !== "admin") {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const { error } = await requireAdmin();
+  if (error) return error;
 
   try {
     const body = await req.json();
@@ -33,11 +30,12 @@ export async function PATCH(req: NextRequest) {
       "socialLinks", "customLinks",
       "heroType", "heroMediaUrl", "heroMediaPublicId",
       "heroTitle", "heroSubtitle", "heroCtaText",
-      "freeShippingThreshold",
+      "freeShippingThreshold", "deliveryFee",
       "pwaEnabled", "pwaInstallDelaySec",
       "whatsappNumber", "whatsappGroupLink", "whatsappCommunityLink", "trustAvatars", "heroTestimonial", "marketingModules", "paymentCredentials",
       "theme", "reviewModerationEnabled", "heroProductConfig",
-      "headerBgColor", "headerTextColor", "footerBgColor", "footerTextColor", "buttonBgColor", "buttonTextColor", "bodyBgColor", "bodyTextColor", "cardBgColor", "cardTextColor", "membershipFee"
+      "headerBgColor", "headerTextColor", "footerBgColor", "footerTextColor", "buttonBgColor", "buttonTextColor", "bodyBgColor", "bodyTextColor", "cardBgColor", "cardTextColor",
+      "supportEmail", "membershipFee", "membershipPricing"
     ];
 
     const filtered = Object.fromEntries(

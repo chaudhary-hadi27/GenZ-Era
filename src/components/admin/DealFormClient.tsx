@@ -1,17 +1,18 @@
 "use client";
 
 import { useState } from "react";
+import { Bot, Gift, Package, Pencil, Percent, Rocket, Tag, Truck, Zap, type LucideIcon } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { Input, Select } from "@/components/ui/Input";
 import { cn } from "@/lib/utils";
 
-const DEAL_TYPES = [
-  { value: "percentage", label: "% Discount", icon: "%", desc: "e.g. 20% OFF" },
-  { value: "fixed", label: "Fixed Amount Off", icon: "🏷️", desc: "e.g. Rs. 500 OFF" },
-  { value: "buy_x_get_y", label: "Buy X Get Y", icon: "🎁", desc: "e.g. Buy 2 Get 1 Free" },
-  { value: "bundle", label: "Bundle / Combo", icon: "📦", desc: "Link products together" },
-  { value: "free_shipping", label: "Free Shipping", icon: "🚚", desc: "On qualifying orders" },
+const DEAL_TYPES: Array<{ value: string; label: string; icon: LucideIcon; desc: string }> = [
+  { value: "percentage", label: "% Discount", icon: Percent, desc: "e.g. 20% OFF" },
+  { value: "fixed", label: "Fixed Amount Off", icon: Tag, desc: "e.g. Rs. 500 OFF" },
+  { value: "buy_x_get_y", label: "Buy X Get Y", icon: Gift, desc: "e.g. Buy 2 Get 1 Free" },
+  { value: "bundle", label: "Bundle / Combo", icon: Package, desc: "Link products together" },
+  { value: "free_shipping", label: "Free Shipping", icon: Truck, desc: "On qualifying orders" },
 ];
 
 interface Deal {
@@ -132,13 +133,13 @@ export function DealFormClient({
       {deal ? (
         <button
           onClick={() => setOpen(true)}
-          className="text-xs text-brand hover:underline font-bold px-2.5 py-1 rounded bg-surface border border-border"
+          className="text-xs text-brand hover:underline font-bold px-2.5 py-1 rounded bg-surface border border-border inline-flex items-center gap-1"
         >
-          ✎ Edit
+          <Pencil className="w-3 h-3" /> Edit
         </button>
       ) : (
-        <Button onClick={() => setOpen(true)} variant="primary" size="md">
-          ⚡ New Deal
+        <Button onClick={() => setOpen(true)} variant="primary" size="md" className="inline-flex items-center gap-1.5">
+          <Zap className="w-4 h-4" /> New Deal
         </Button>
       )}
 
@@ -150,7 +151,7 @@ export function DealFormClient({
       >
         {success ? (
           <div className="text-center py-8">
-            <div className="text-4xl mb-3">🚀</div>
+            <Rocket className="w-10 h-10 text-accent mx-auto mb-3" />
             <p className="font-bold text-brand">
               {deal ? "Deal updated successfully!" : "Deal created! It will activate automatically on schedule."}
             </p>
@@ -161,22 +162,25 @@ export function DealFormClient({
             <div>
               <p className="label mb-2">Deal Type</p>
               <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
-                {DEAL_TYPES.map((t) => (
-                  <button
-                    key={t.value}
-                    onClick={() => setDealType(t.value)}
-                    className={cn(
-                      "flex flex-col items-center p-3 rounded-xl border-2 text-center transition-all",
-                      dealType === t.value
-                        ? "border-accent bg-accent/5"
-                        : "border-border hover:border-accent/40"
-                    )}
-                  >
-                    <span className="text-xl mb-1">{t.icon}</span>
-                    <span className="text-xs font-bold text-text">{t.label}</span>
-                    <span className="text-[10px] text-muted mt-0.5 hidden sm:block">{t.desc}</span>
-                  </button>
-                ))}
+                {DEAL_TYPES.map((t) => {
+                  const Icon = t.icon;
+                  return (
+                    <button
+                      key={t.value}
+                      onClick={() => setDealType(t.value)}
+                      className={cn(
+                        "flex flex-col items-center p-3 rounded-xl border-2 text-center transition-all",
+                        dealType === t.value
+                          ? "border-accent bg-accent/5"
+                          : "border-border hover:border-accent/40"
+                      )}
+                    >
+                      <Icon className="w-5 h-5 mb-1.5 text-accent" />
+                      <span className="text-xs font-bold text-text">{t.label}</span>
+                      <span className="text-[10px] text-muted mt-0.5 hidden sm:block">{t.desc}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -288,7 +292,7 @@ export function DealFormClient({
 
             {/* Auto-schedule notice */}
             <div className="flex items-start gap-3 bg-success/5 border border-success/20 rounded-xl p-3">
-              <span className="text-lg shrink-0">🤖</span>
+              <Bot className="w-5 h-5 text-success shrink-0 mt-0.5" />
               <p className="text-xs text-text">
                 <strong>Auto-scheduled:</strong> This deal will activate and deactivate automatically at the times you
                 set. No manual toggling needed.
@@ -313,8 +317,8 @@ export function DealFormClient({
                 <Button onClick={() => setOpen(false)} variant="secondary">
                   Cancel
                 </Button>
-                <Button onClick={save} loading={saving} variant="primary">
-                  {deal ? "Save Changes" : "⚡ Launch Deal"}
+                <Button onClick={save} loading={saving} variant="primary" className="inline-flex items-center gap-1.5">
+                  {deal ? "Save Changes" : (<><Zap className="w-4 h-4" /> Launch Deal</>)}
                 </Button>
               </div>
             </div>

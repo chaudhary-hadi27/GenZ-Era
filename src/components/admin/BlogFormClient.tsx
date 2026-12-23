@@ -4,6 +4,7 @@ import { BlogPost } from "@/lib/db/schema";
 import { useState } from "react";
 import { uploadFile } from "@/lib/upload-client";
 import { useRouter } from "next/navigation";
+import { Pencil, Plus } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 
 interface Props {
@@ -78,16 +79,17 @@ export function BlogFormClient({ post }: Props) {
       {isEdit ? (
         <button 
           onClick={() => setIsOpen(true)}
+          aria-label="Edit post"
           className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 hover:bg-emerald-100 flex items-center justify-center transition-colors shadow-sm"
         >
-          ✏️
+          <Pencil className="w-3.5 h-3.5" />
         </button>
       ) : (
         <button 
           onClick={() => setIsOpen(true)}
-          className="btn-primary text-sm px-4 py-2 flex items-center gap-2 shadow-brand/20"
+          className="btn-primary text-sm px-4 py-2 flex items-center gap-1.5 shadow-brand/20"
         >
-          <span>➕</span> Add Post
+          <Plus className="w-4 h-4" /> Add Post
         </button>
       )}
 

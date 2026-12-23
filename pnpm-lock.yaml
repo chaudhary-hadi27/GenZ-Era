@@ -9,53 +9,56 @@ importers:
   .:
     dependencies:
       '@auth/drizzle-adapter':
-        specifier: latest
+        specifier: ^1.11.1
         version: 1.11.1
       '@hookform/resolvers':
-        specifier: latest
+        specifier: ^5.2.2
         version: 5.2.2(react-hook-form@7.72.1(react@19.2.5))
       '@neondatabase/serverless':
-        specifier: latest
+        specifier: ^1.0.2
         version: 1.0.2
       '@tailwindcss/postcss':
         specifier: ^4.2.1
         version: 4.2.1
       '@types/bcryptjs':
-        specifier: latest
+        specifier: ^3.0.0
         version: 3.0.0
       '@types/node':
-        specifier: latest
+        specifier: ^25.5.2
         version: 25.5.2
       '@types/react':
-        specifier: latest
+        specifier: ^19.2.14
         version: 19.2.14
       '@types/react-dom':
-        specifier: latest
+        specifier: ^19.2.3
         version: 19.2.3(@types/react@19.2.14)
       autoprefixer:
-        specifier: latest
+        specifier: ^10.4.27
         version: 10.4.27(postcss@8.5.9)
       bcryptjs:
-        specifier: latest
+        specifier: ^3.0.3
         version: 3.0.3
       cloudinary:
-        specifier: latest
+        specifier: ^2.9.0
         version: 2.9.0
       clsx:
-        specifier: latest
+        specifier: ^2.1.1
         version: 2.1.1
       dexie:
         specifier: ^4.4.1
         version: 4.4.2
       drizzle-kit:
-        specifier: latest
+        specifier: ^0.31.10
         version: 0.31.10
       drizzle-orm:
-        specifier: latest
+        specifier: ^0.45.2
         version: 0.45.2(@neondatabase/serverless@1.0.2)(@types/pg@8.20.0)(postgres@3.4.9)
       drizzle-zod:
-        specifier: latest
+        specifier: ^0.8.3
         version: 0.8.3(drizzle-orm@0.45.2(@neondatabase/serverless@1.0.2)(@types/pg@8.20.0)(postgres@3.4.9))(zod@4.3.6)
+      lucide-react:
+        specifier: ^1.96.0
+        version: 1.96.0(@types/react@19.2.14)(react@19.2.5)
       next:
         specifier: ^16.5.3
         version: 16.5.3(@babel/core@7.29.0)(@types/node@25.5.2)(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
@@ -66,37 +69,37 @@ importers:
         specifier: ^6.17.5
         version: 6.17.5(next@16.5.3(@babel/core@7.29.0)(@types/node@25.5.2)(react-dom@19.2.5(react@19.2.5))(react@19.2.5))(react@19.2.5)
       postcss:
-        specifier: latest
+        specifier: ^8.5.9
         version: 8.5.9
       react:
-        specifier: latest
+        specifier: ^19.2.5
         version: 19.2.5
       react-dom:
-        specifier: latest
+        specifier: ^19.2.5
         version: 19.2.5(react@19.2.5)
       react-hook-form:
-        specifier: latest
+        specifier: ^7.72.1
         version: 7.72.1(react@19.2.5)
       sanitize-html:
         specifier: 2.19.0
         version: 2.19.0
       tailwindcss:
-        specifier: latest
+        specifier: ^4.2.2
         version: 4.2.2
       tsx:
-        specifier: latest
+        specifier: ^4.21.0
         version: 4.21.0
       typescript:
-        specifier: latest
+        specifier: ^6.0.2
         version: 6.0.2
       ws:
         specifier: ^8.19.0
         version: 8.20.0
       zod:
-        specifier: latest
+        specifier: ^4.3.6
         version: 4.3.6
       zustand:
-        specifier: latest
+        specifier: ^5.0.12
         version: 5.0.12(@types/react@19.2.14)(react@19.2.5)
     devDependencies:
       '@types/sanitize-html':
@@ -2555,6 +2558,15 @@ packages:
   lru-cache@6.0.0:
     resolution: {integrity: sha512-Jo6dJ04CmSjuznwJSS3pUeWmd/H0ffTlkXXgwZi+eq1UCmqQwCh+eLsYOYCwY991i2Fah4h1BEMCx4qThGbsiA==}
     engines: {node: '>=10'}
+
+  lucide-react@1.96.0:
+    resolution: {integrity: sha512-ctA7nWIg+xWPGZZDZbvoQuwelmaE0jFLu4NDujKRCLvIH49gV7K/IC0ed+B45YeKo3Gxkd7cEnbups/9k07hhw==}
+    peerDependencies:
+      '@types/react': '*'
+      react: ^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0
+    peerDependenciesMeta:
+      '@types/react':
+        optional: true
 
   magic-string@0.30.21:
     resolution: {integrity: sha512-vd2F4YUyEXKGcLHoq+TEyCjxueSeHnFxyyjNp80yg0XV4vUhnDer/lvvlqM/arB5bXQN5K2/3oinyCRyx8T2CQ==}
@@ -5518,6 +5530,12 @@ snapshots:
   lru-cache@6.0.0:
     dependencies:
       yallist: 4.0.0
+
+  lucide-react@1.96.0(@types/react@19.2.14)(react@19.2.5):
+    dependencies:
+      react: 19.2.5
+    optionalDependencies:
+      '@types/react': 19.2.14
 
   magic-string@0.30.21:
     dependencies:

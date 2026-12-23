@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { CheckCircle2, ClipboardList, MessageSquare, Save } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { Input, Select } from "@/components/ui/Input";
@@ -74,20 +75,22 @@ export function ManualOrderClient() {
 
   return (
     <>
-      <Button onClick={() => setOpen(true)} variant="primary" size="md">
-        📝 Add Manual Order
+      <Button onClick={() => setOpen(true)} variant="primary" size="md" className="inline-flex items-center gap-1.5">
+        <ClipboardList className="w-4 h-4" />
+        Add Manual Order
       </Button>
 
       <Modal isOpen={open} onClose={() => setOpen(false)} title="Add Manual Order" size="lg">
         {success ? (
           <div className="text-center py-8">
-            <div className="text-4xl mb-3">✅</div>
+            <CheckCircle2 className="w-10 h-10 text-success mx-auto mb-3" />
             <p className="font-bold text-brand">Order added to records!</p>
           </div>
         ) : (
           <div className="space-y-4">
-            <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-xs text-amber-700 font-medium">
-              💬 For orders received via WhatsApp, Instagram DM, or phone calls — add them here to keep all records in one place.
+            <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 text-xs text-amber-700 font-medium flex items-center gap-2">
+              <MessageSquare className="w-4 h-4 shrink-0" />
+              <span>For orders received via WhatsApp, Instagram DM, or phone calls — add them here to keep all records in one place.</span>
             </div>
 
             <div className="grid grid-cols-2 gap-4">
@@ -142,8 +145,9 @@ export function ManualOrderClient() {
             </div>
 
             <div className="flex gap-3">
-              <Button onClick={save} loading={saving} variant="primary" fullWidth disabled={!form.productId || !form.customerName}>
-                💾 Save Order
+              <Button onClick={save} loading={saving} variant="primary" fullWidth disabled={!form.productId || !form.customerName} className="inline-flex items-center justify-center gap-1.5">
+                <Save className="w-4 h-4" />
+                Save Order
               </Button>
               <Button onClick={() => setOpen(false)} variant="secondary">Cancel</Button>
             </div>

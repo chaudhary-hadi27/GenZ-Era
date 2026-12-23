@@ -169,8 +169,8 @@ export function Footer({ settings }: FooterProps) {
               {[
                 { href: "/account", label: "My Account" },
                 { href: "/orders", label: "Order History" },
-                { href: "/wishlist", label: "Wishlist ❤️" },
-                { href: "/account#pro", label: "Pro Membership ⭐" },
+                { href: "/wishlist", label: "Wishlist" },
+                { href: "/account#pro", label: "Pro Membership" },
               ].map((l, i) => (
                 <li key={i}>
                   <Link

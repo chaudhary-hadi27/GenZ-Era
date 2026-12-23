@@ -9,12 +9,15 @@ export default function ContactPage() {
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
   const [errorMsg, setErrorMsg] = useState("");
   const [whatsappNumber, setWhatsappNumber] = useState("");
+  const [supportEmail, setSupportEmail] = useState("support@shopos.pk");
 
   useEffect(() => {
-    fetch("/api/settings")
+    fetch("/api/settings/public")
       .then((r) => r.json())
       .then((d) => {
-        if (d.whatsappNumber) setWhatsappNumber(d.whatsappNumber);
+        const s = d?.settings;
+        if (s?.whatsappNumber) setWhatsappNumber(s.whatsappNumber);
+        if (s?.supportEmail) setSupportEmail(s.supportEmail);
       })
       .catch(() => {});
   }, []);
@@ -70,7 +73,7 @@ export default function ContactPage() {
           </a>
         )}
         <a 
-          href="mailto:support@shopos.pk" 
+          href={`mailto:${supportEmail}`} 
           className="inline-flex items-center gap-2 px-5 py-2.5 bg-brand hover:bg-brand/90 text-white text-sm font-bold rounded-xl transition-all hover:-translate-y-0.5 shadow-md"
         >
           📧 Email Us

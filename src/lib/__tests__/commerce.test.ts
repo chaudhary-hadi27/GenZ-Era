@@ -91,6 +91,7 @@ function makeProduct(overrides: Partial<PricingProduct> = {}): PricingProduct {
     compareAtPriceInPaisa: null,
     sku: "SKU-1",
     stock: 10,
+    trackStock: true,
     lowStockThreshold: 2,
     weightGrams: 500,
     images: [{ url: "https://res.cloudinary.com/demo/hoodie.webp", publicId: "p1", alt: "Hoodie", isCover: true }],
@@ -215,6 +216,33 @@ describe("calculateOrderPricing", () => {
       userIsPro: false,
     });
     expect(res.ok).toBe(false);
+  });
+
+  it("allows unlimited quantity when trackStock is false and computes delivery fee", () => {
+    const product = makeProduct({ stock: 0, trackStock: false });
+    const res1 = calculateOrderPricing({
+      items: [{ productId: "prod-1", quantity: 5, selectedVariants: {} }],
+      productsById: new Map([[product.id, product]]),
+      activeDeals: [],
+      deliveryFeeRs: 200,
+      freeShippingThresholdRs: 2000,
+    });
+    expect(res1.ok).toBe(true);
+    if (!res1.ok) return;
+    // Subtotal 5 * 200000 = 1000000 >= 200000 -> free shipping
+    expect(res1.shippingFeeInPaisa).toBe(0);
+
+    const res2 = calculateOrderPricing({
+      items: [{ productId: "prod-1", quantity: 1, selectedVariants: {} }],
+      productsById: new Map([[product.id, product]]),
+      activeDeals: [],
+      deliveryFeeRs: 200,
+      freeShippingThresholdRs: 5000,
+    });
+    expect(res2.ok).toBe(true);
+    if (!res2.ok) return;
+    expect(res2.shippingFeeInPaisa).toBe(20000);
+    expect(res2.totalInPaisa).toBe(220000);
   });
 });
 

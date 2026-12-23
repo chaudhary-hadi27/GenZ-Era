@@ -6,13 +6,13 @@ import { CartTrustBoxes } from "@/components/public/CartTrustBoxes";
 import { formatPrice } from "@/lib/utils";
 import type { CartItem } from "@/store/cartStore";
 
-const FREE_SHIPPING_THRESHOLD = 200000; // Rs. 2000
-
 interface CartOrderSummaryProps {
   items: CartItem[];
   step: "cart" | "checkout";
   subtotal: number;
+  shippingFeePaisa: number;
   total: number;
+  freeShippingThresholdPaisa: number;
   couponCode: string | null;
   couponInput: string;
   onCouponInputChange: (val: string) => void;
@@ -32,7 +32,9 @@ export function CartOrderSummary({
   items,
   step,
   subtotal,
+  shippingFeePaisa,
   total,
+  freeShippingThresholdPaisa,
   couponCode,
   couponInput,
   onCouponInputChange,
@@ -184,12 +186,12 @@ export function CartOrderSummary({
             <span>Delivery</span>
             <span
               className={
-                subtotal >= FREE_SHIPPING_THRESHOLD
+                shippingFeePaisa === 0
                   ? "text-green-600 font-bold"
                   : "font-semibold text-text"
               }
             >
-              {subtotal >= FREE_SHIPPING_THRESHOLD ? "FREE" : "Calculated next"}
+              {shippingFeePaisa === 0 ? "FREE" : formatPrice(shippingFeePaisa)}
             </span>
           </div>
 

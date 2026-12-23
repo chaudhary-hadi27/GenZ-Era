@@ -1,6 +1,7 @@
 "use client";
 
 import type { TrashData, TrashItem } from "./types";
+import { CreditCard, Folder, Package, Tag, Ticket, Trash2 } from "lucide-react";
 
 interface SettingsDangerTabProps {
   loadingTrash: boolean;
@@ -32,7 +33,7 @@ export function SettingsDangerTab({
   const renderTrashTable = (
     items: TrashItem[] | undefined,
     type: string,
-    icon: string,
+    icon: React.ReactNode,
     title: string
   ) => {
     if (!items || items.length === 0) return null;
@@ -116,8 +117,8 @@ export function SettingsDangerTab({
   return (
     <div className="space-y-6 animate-in fade-in zoom-in-95 duration-200">
       <div className="p-6 bg-danger/5 border border-danger/20 rounded-2xl flex items-start gap-4">
-        <div className="w-12 h-12 rounded-xl bg-danger/10 flex items-center justify-center text-3xl shrink-0">
-          🗑️
+        <div className="w-12 h-12 rounded-xl bg-danger/10 flex items-center justify-center text-danger shrink-0">
+          <Trash2 className="w-6 h-6" />
         </div>
         <div>
           <h1 className="font-display font-bold text-2xl text-danger mb-1">
@@ -139,11 +140,11 @@ export function SettingsDangerTab({
         </div>
       ) : (
         <>
-          {renderTrashTable(trashData?.products, "product", "📦", "Products")}
-          {renderTrashTable(trashData?.categories, "category", "🗂️", "Categories")}
-          {renderTrashTable(trashData?.orders, "order", "💳", "Sales Records (Orders)")}
-          {renderTrashTable(trashData?.deals, "deal", "🏷️", "Deals")}
-          {renderTrashTable(trashData?.coupons, "coupon", "🎫", "Coupons")}
+          {renderTrashTable(trashData?.products, "product", <Package className="w-4 h-4 text-accent" />, "Products")}
+          {renderTrashTable(trashData?.categories, "category", <Folder className="w-4 h-4 text-accent" />, "Categories")}
+          {renderTrashTable(trashData?.orders, "order", <CreditCard className="w-4 h-4 text-accent" />, "Sales Records (Orders)")}
+          {renderTrashTable(trashData?.deals, "deal", <Tag className="w-4 h-4 text-accent" />, "Deals")}
+          {renderTrashTable(trashData?.coupons, "coupon", <Ticket className="w-4 h-4 text-accent" />, "Coupons")}
         </>
       )}
     </div>

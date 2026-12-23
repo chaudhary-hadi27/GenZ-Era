@@ -54,7 +54,7 @@ export function ProductCard({ product, dealPrice, priority = false }: ProductCar
           
           {/* Wishlist Heart top-right */}
           <div className="absolute top-2.5 right-2.5 z-10">
-            <WishlistButton productId={product.id} className="w-8 h-8 shadow-sm" iconSize="text-sm" />
+            <WishlistButton productId={product.id} className="w-8 h-8 shadow-sm" iconSize="w-4 h-4" />
           </div>
 
           {/* Out of stock overlay */}

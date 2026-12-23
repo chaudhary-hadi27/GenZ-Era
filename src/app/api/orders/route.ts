@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { createOrder, getAdminOrders, getActiveDeals, getProductById } from "@/lib/db/queries";
+import { createOrder, getAdminOrders, getActiveDeals, getBrandSettings, getProductById } from "@/lib/db/queries";
 import { calculateOrderPricing } from "@/lib/pricing";
 import { db } from "@/lib/db";
 import { coupons, couponUsage, users } from "@/lib/db/schema";
@@ -46,11 +46,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Payment receipt is required for digital payments" }, { status: 400 });
     }
 
-    // Fetch products, active deals, coupon, and user state for unified server-side pricing
+    // Fetch products, active deals, store shipping settings, coupon, and user state
     const uniqueIds = [...new Set(parsed.items.map((item) => item.productId))];
-    const [productRows, activeDeals] = await Promise.all([
+    const [productRows, activeDeals, settings] = await Promise.all([
       Promise.all(uniqueIds.map((id) => getProductById(id))),
       getActiveDeals(),
+      getBrandSettings(),
     ]);
 
     const productsById = new Map<string, NonNullable<(typeof productRows)[number]>>();
@@ -109,6 +110,8 @@ export async function POST(req: NextRequest) {
       userIsPro,
       userCoins,
       useCoins: Boolean(parsed.useCoins),
+      deliveryFeeRs: settings.deliveryFee ?? 0,
+      freeShippingThresholdRs: settings.freeShippingThreshold ?? 0,
     });
 
     if (!pricing.ok) {
@@ -120,6 +123,7 @@ export async function POST(req: NextRequest) {
       shippingAddress: parsed.shippingAddress,
       items: pricing.lineItems,
       subtotalInPaisa: pricing.subtotalInPaisa,
+      shippingFeeInPaisa: pricing.shippingFeeInPaisa,
       discountInPaisa: pricing.discountInPaisa,
       totalInPaisa: pricing.totalInPaisa,
       paymentMethod: parsed.paymentMethod,

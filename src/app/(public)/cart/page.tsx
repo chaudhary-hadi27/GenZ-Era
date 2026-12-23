@@ -17,6 +17,8 @@ import type { PricingProduct } from "@/lib/pricing";
 
 interface PublicSettings {
   paymentCredentials?: PaymentCredential[];
+  freeShippingThreshold?: number;
+  deliveryFee?: number;
 }
 
 export default function CartPage() {
@@ -94,9 +96,20 @@ export default function CartPage() {
   }
 
   const subtotal = getSubtotalPaisa();
+  const freeShippingThresholdPaisa =
+    typeof settings?.freeShippingThreshold === "number"
+      ? settings.freeShippingThreshold * 100
+      : 200000;
+  const deliveryFeePaisa =
+    typeof settings?.deliveryFee === "number" ? settings.deliveryFee * 100 : 0;
+  const isPro = Boolean(session?.user?.isPro);
+  const qualifiesFreeShipping =
+    isPro ||
+    (freeShippingThresholdPaisa > 0 && subtotal >= freeShippingThresholdPaisa);
+  const shippingFeePaisa = qualifiesFreeShipping ? 0 : deliveryFeePaisa;
   const userCoins = session?.user?.coins ?? 0;
   const coinDiscountVal = useCoins ? Math.min(userCoins * 100, subtotal - couponDiscountPaisa) : 0;
-  const total = subtotal - couponDiscountPaisa - coinDiscountVal;
+  const total = Math.max(0, subtotal + shippingFeePaisa - couponDiscountPaisa - coinDiscountVal);
 
   async function handleApplyCoupon(e: React.FormEvent) {
     e.preventDefault();
@@ -253,6 +266,7 @@ export default function CartPage() {
               items={items}
               subtotal={subtotal}
               total={total}
+              freeShippingThresholdPaisa={freeShippingThresholdPaisa}
               recommendations={recommendations}
               onUpdateQuantity={updateQuantity}
               onRemoveItem={removeItem}
@@ -286,7 +300,9 @@ export default function CartPage() {
           items={items}
           step={step}
           subtotal={subtotal}
+          shippingFeePaisa={shippingFeePaisa}
           total={total}
+          freeShippingThresholdPaisa={freeShippingThresholdPaisa}
           couponCode={couponCode}
           couponInput={couponInput}
           onCouponInputChange={setCouponInput}

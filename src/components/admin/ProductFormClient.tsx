@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, Lightbulb, Pencil, Plus, Save, Settings, X } from "lucide-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -25,6 +26,7 @@ const schema = z.object({
   compareAtPriceRs: z.number().positive().optional(),
   costPriceRs: z.number().positive().optional(),
   stock: z.number().int().min(0),
+  trackStock: z.boolean(),
   categoryId: z.string().optional(),
   description: z.string().optional(),
   shortDescription: z.string().max(300).optional(),
@@ -58,6 +60,8 @@ export function ProductFormClient({
   const [newCatName, setNewCatName] = useState("");
   const [addingCat, setAddingCat] = useState(false);
   const [managingCats, setManagingCats] = useState(false);
+  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [localCategories, setLocalCategories] = useState<Category[]>(categories);
   const [relatedProds, setRelatedProds] = useState<RelatedProductItem[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
@@ -81,7 +85,7 @@ export function ProductFormClient({
     reset,
   } = useForm<FormData>({
     resolver: zodResolver(schema),
-    defaultValues: { isFeatured: false, stock: 0 },
+    defaultValues: { isFeatured: false, stock: 0, trackStock: true },
   });
 
   useEffect(() => {
@@ -96,6 +100,7 @@ export function ProductFormClient({
           ? initialData.costPriceInPaisa / 100
           : undefined,
         stock: initialData.stock,
+        trackStock: initialData.trackStock !== false,
         categoryId: initialData.categoryId || undefined,
         description: initialData.description || undefined,
         shortDescription: initialData.shortDescription || undefined,
@@ -155,6 +160,7 @@ export function ProductFormClient({
   }
 
   const description = watch("description") ?? "";
+  const trackStock = watch("trackStock");
 
   function insertWord(word: string) {
     setValue("description", description + (description ? " " : "") + word);
@@ -162,6 +168,7 @@ export function ProductFormClient({
 
   async function onSubmit(data: FormData) {
     setSaving(true);
+    setSaveError(null);
     try {
       const payload = { ...data, images };
       if (!payload.categoryId) delete payload.categoryId;
@@ -199,16 +206,17 @@ export function ProductFormClient({
           setSuccess(false);
           setOpen(false);
           router.refresh();
-        }, 1500);
+        }, 1200);
       } else {
-        const errorData = (await res.json()) as { error?: unknown };
-        alert(
-          "Failed to save product: " +
-            (errorData.error ? JSON.stringify(errorData.error) : "Unknown error")
+        const errorData = (await res.json().catch(() => ({}))) as { error?: unknown };
+        setSaveError(
+          typeof errorData.error === "string"
+            ? errorData.error
+            : "Failed to save product. Check all required fields."
         );
       }
     } catch (err) {
-      alert("Network error: " + (err instanceof Error ? err.message : "Unknown error"));
+      setSaveError(err instanceof Error ? err.message : "Network error");
     } finally {
       setSaving(false);
     }
@@ -237,6 +245,22 @@ export function ProductFormClient({
     }
   }
 
+  async function renameCategory(id: string, name: string) {
+    const res = await fetch(`/api/categories/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    });
+    if (res.ok) {
+      const { category } = (await res.json()) as { category: Category };
+      setLocalCategories((prev) => prev.map((c) => (c.id === id ? category : c)));
+      router.refresh();
+    } else {
+      const err = (await res.json().catch(() => ({}))) as { error?: string };
+      alert(err.error || "Failed to rename category");
+    }
+  }
+
   async function removeCategory(id: string) {
     if (!confirm("Are you sure? This will unassign this category from all products.")) return;
     try {
@@ -254,10 +278,10 @@ export function ProductFormClient({
     <>
       {isEditing ? (
         <button
-          className="text-xs px-2.5 py-1 rounded-lg border border-border hover:border-accent text-text hover:text-accent transition-colors"
+          className="text-xs px-2.5 py-1 rounded-lg border border-border hover:border-accent text-text hover:text-accent transition-colors inline-flex items-center gap-1"
           onClick={() => setOpen(true)}
         >
-          ✏️ Edit
+          <Pencil className="w-3 h-3" /> Edit
         </button>
       ) : (
         <Button onClick={() => setOpen(true)} variant="primary" size="md">
@@ -273,7 +297,7 @@ export function ProductFormClient({
       >
         {success ? (
           <div className="text-center py-8">
-            <div className="text-4xl mb-3">🎉</div>
+            <CheckCircle2 className="w-10 h-10 text-success mx-auto mb-3" />
             <p className="font-bold text-brand">Product saved successfully!</p>
           </div>
         ) : (
@@ -295,29 +319,33 @@ export function ProductFormClient({
                 {...register("priceRs", { valueAsNumber: true })}
                 placeholder="7800"
               />
-              <Input
-                label="Compare-At Price (Rs.)"
-                type="number"
-                step="0.01"
-                {...register("compareAtPriceRs", { valueAsNumber: true })}
-                placeholder="12000 (crossed out)"
-              />
-              <Input
-                label="Cost Price (Rs.) — Private"
-                type="number"
-                step="0.01"
-                {...register("costPriceRs", { valueAsNumber: true })}
-                placeholder="4200"
-              />
-              <Input
-                label="Stock Quantity *"
-                type="number"
-                error={errors.stock?.message}
-                {...register("stock", { valueAsNumber: true })}
-                placeholder="50"
-              />
-              <Input label="SKU" {...register("sku")} placeholder="NK-AMP26" />
-              <div className="relative">
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label htmlFor="track-stock-toggle" className="text-xs font-bold text-text">
+                    Track Stock / Quantity
+                  </label>
+                  <input
+                    id="track-stock-toggle"
+                    type="checkbox"
+                    {...register("trackStock")}
+                    className="rounded"
+                  />
+                </div>
+                {trackStock ? (
+                  <Input
+                    label="Stock Quantity *"
+                    type="number"
+                    error={errors.stock?.message}
+                    {...register("stock", { valueAsNumber: true })}
+                    placeholder="50"
+                  />
+                ) : (
+                  <div className="px-3 py-2.5 rounded-xl border border-border bg-glass text-xs text-muted">
+                    Unlimited quantity (always in stock)
+                  </div>
+                )}
+              </div>
+              <div className="relative col-span-2">
                 <div className="flex items-end gap-2">
                   <div className="flex-1">
                     <Select
@@ -332,10 +360,11 @@ export function ProductFormClient({
                   <button
                     type="button"
                     onClick={() => setManagingCats(!managingCats)}
-                    className="mb-1 p-2.5 rounded-xl border border-border hover:bg-surface text-lg leading-none"
+                    className="mb-1 p-2.5 rounded-xl border border-border hover:bg-surface flex items-center justify-center"
                     title="Manage Categories"
+                    aria-label="Manage Categories"
                   >
-                    {managingCats ? "✕" : "➕"}
+                    {managingCats ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
                   </button>
                 </div>
 
@@ -346,17 +375,10 @@ export function ProductFormClient({
                     onNewCatNameChange={setNewCatName}
                     addingCat={addingCat}
                     onCreateCategory={createCategory}
+                    onRenameCategory={renameCategory}
                     onRemoveCategory={removeCategory}
                   />
                 )}
-              </div>
-              <div className="col-span-2">
-                <Textarea
-                  label="Description"
-                  {...register("description")}
-                  placeholder="Describe your product…"
-                  rows={4}
-                />
               </div>
               <div className="col-span-2">
                 <Input
@@ -369,42 +391,91 @@ export function ProductFormClient({
 
             <ProductImagesSection images={images} onChange={setImages} />
 
-            <ProductRelatedSection
-              searchQuery={searchQuery}
-              onSearchQueryChange={setSearchQuery}
-              searchResults={searchResults}
-              searching={searching}
-              relatedProds={relatedProds}
-              onAddRelated={addRelated}
-              onRemoveRelated={removeRelated}
-            />
+            {/* Advanced collapsible section */}
+            <div className="border border-border rounded-xl overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setShowAdvanced((p) => !p)}
+                className="w-full px-4 py-2.5 bg-glass flex items-center justify-between text-xs font-bold text-brand hover:bg-surface transition-colors"
+              >
+                <span className="inline-flex items-center gap-1.5"><Settings className="w-3.5 h-3.5" /> Advanced Options (Pricing, SKU, Full Description, Related Products)</span>
+                {showAdvanced ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+              </button>
 
-            <div>
-              <p className="label">💡 Power Words — click to add</p>
-              <div className="flex flex-wrap gap-2">
-                {PSYCH_WORDS.map((w) => (
-                  <button
-                    key={w}
-                    type="button"
-                    onClick={() => insertWord(w)}
-                    className="text-xs px-3 py-1.5 rounded-full border border-accent/30 text-accent bg-accent/5 hover:bg-accent/10 font-semibold transition-colors"
-                  >
-                    + {w}
-                  </button>
-                ))}
+              {showAdvanced && (
+                <div className="p-4 space-y-4 border-t border-border">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <Input
+                      label="Compare-At Price (Rs.)"
+                      type="number"
+                      step="0.01"
+                      {...register("compareAtPriceRs", { valueAsNumber: true })}
+                      placeholder="12000"
+                    />
+                    <Input
+                      label="Cost Price (Rs.) — Private"
+                      type="number"
+                      step="0.01"
+                      {...register("costPriceRs", { valueAsNumber: true })}
+                      placeholder="4200"
+                    />
+                    <Input label="SKU" {...register("sku")} placeholder="NK-AMP26" />
+                  </div>
+
+                  <Textarea
+                    label="Description"
+                    {...register("description")}
+                    placeholder="Describe your product…"
+                    rows={4}
+                  />
+
+                  <div>
+                    <p className="label flex items-center gap-1.5"><Lightbulb className="w-3.5 h-3.5 text-amber-500" /> Power Words — click to add</p>
+                    <div className="flex flex-wrap gap-2">
+                      {PSYCH_WORDS.map((w) => (
+                        <button
+                          key={w}
+                          type="button"
+                          onClick={() => insertWord(w)}
+                          className="text-xs px-3 py-1.5 rounded-full border border-accent/30 text-accent bg-accent/5 hover:bg-accent/10 font-semibold transition-colors"
+                        >
+                          + {w}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <ProductRelatedSection
+                    searchQuery={searchQuery}
+                    onSearchQueryChange={setSearchQuery}
+                    searchResults={searchResults}
+                    searching={searching}
+                    relatedProds={relatedProds}
+                    onAddRelated={addRelated}
+                    onRemoveRelated={removeRelated}
+                  />
+
+                  <div className="flex items-center gap-2.5 pt-1">
+                    <input type="checkbox" id="featured" {...register("isFeatured")} className="rounded" />
+                    <label htmlFor="featured" className="text-sm font-semibold text-text cursor-pointer">
+                      Featured product (shown in flash deals section)
+                    </label>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {saveError && (
+              <div className="p-3 rounded-xl bg-danger/10 border border-danger/20 text-xs font-semibold text-danger flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0" />
+                <span>{saveError}</span>
               </div>
-            </div>
+            )}
 
-            <div className="flex items-center gap-2.5 pt-1">
-              <input type="checkbox" id="featured" {...register("isFeatured")} className="rounded" />
-              <label htmlFor="featured" className="text-sm font-semibold text-text cursor-pointer">
-                Featured product (shown in flash deals section)
-              </label>
-            </div>
-
-            <div className="flex gap-3 pt-2">
-              <Button type="submit" loading={saving} variant="primary" fullWidth>
-                💾 {isEditing ? "Update Product" : "Save Product"}
+            <div className="sticky bottom-0 bg-surface pt-3 pb-1 border-t border-border flex gap-3">
+              <Button type="submit" loading={saving} variant="primary" fullWidth className="inline-flex items-center justify-center gap-1.5">
+                <Save className="w-4 h-4" />
+                {isEditing ? "Update Product" : "Save Product"}
               </Button>
               <Button type="button" onClick={() => setOpen(false)} variant="secondary">
                 Cancel

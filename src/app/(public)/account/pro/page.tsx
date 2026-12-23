@@ -1,16 +1,29 @@
 "use client";
 
 import { useSession } from "next-auth/react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
+import { resolveMembershipPricing } from "@/lib/membership";
 
 export default function ProMembershipPage() {
   const { data: session } = useSession();
   const router = useRouter();
   const [loading, setLoading] = useState(false);
+  const [proPrice, setProPrice] = useState<number | null>(null);
 
-  const isPro = (session?.user as any)?.isPro as boolean;
+  useEffect(() => {
+    fetch("/api/settings/public")
+      .then((r) => r.json())
+      .then((d) => {
+        const s = d?.settings;
+        const tiers = resolveMembershipPricing(s?.membershipPricing, s?.membershipFee);
+        setProPrice(tiers[0]?.price ?? s?.membershipFee ?? 999);
+      })
+      .catch(() => setProPrice(999));
+  }, []);
+
+  const isPro = session?.user?.isPro;
 
   async function handleUpgrade() {
     if (!session) {
@@ -91,11 +104,10 @@ export default function ProMembershipPage() {
           ) : (
             <div className="flex flex-col items-center justify-center min-h-[250px]">
               <div className="text-5xl mb-3">💎</div>
-              <h2 className="font-bold text-xl text-brand mb-1">Lifetime Access</h2>
-              <div className="font-display font-black text-4xl text-brand mb-1">
-                Rs. 999 <span className="text-lg text-muted line-through font-medium ml-2">Rs. 2499</span>
+              <h2 className="font-bold text-xl text-brand mb-1">Pro Membership</h2>
+              <div className="font-display font-black text-4xl text-brand mb-4">
+                {proPrice !== null ? `Rs. ${proPrice.toLocaleString()}` : "Loading…"}
               </div>
-              <p className="text-xs text-success font-bold bg-success/10 px-2 py-0.5 rounded-md mb-6 inline-block">Save 60% Today</p>
               
               <Button 
                 onClick={handleUpgrade} 

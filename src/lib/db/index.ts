@@ -5,12 +5,25 @@
  * transactions (`db.transaction`) are supported across order/stock/coin/coupon updates.
  */
 
+import dns from "node:dns";
 import { Pool, neonConfig } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-serverless";
 import ws from "ws";
 import * as schema from "./schema";
 
-neonConfig.webSocketConstructor = ws;
+dns.setDefaultResultOrder("ipv4first");
+
+class IPv4WebSocket extends ws {
+  constructor(
+    address: string | URL,
+    protocols?: string | string[],
+    options?: ws.ClientOptions
+  ) {
+    super(address, protocols, { ...options, family: 4 });
+  }
+}
+
+neonConfig.webSocketConstructor = IPv4WebSocket as unknown as typeof WebSocket;
 
 function createDb() {
   if (!process.env.DATABASE_URL) {

@@ -28,6 +28,8 @@ export interface CalculateOrderPricingInput {
   userIsPro?: boolean;
   userCoins?: number;
   useCoins?: boolean;
+  deliveryFeeRs?: number;
+  freeShippingThresholdRs?: number;
   now?: Date;
 }
 
@@ -36,6 +38,7 @@ export type CalculateOrderPricingResult =
       ok: true;
       lineItems: PricedLineItem[];
       subtotalInPaisa: number;
+      shippingFeeInPaisa: number;
       couponDiscountInPaisa: number;
       coinDiscountInPaisa: number;
       discountInPaisa: number;
@@ -86,6 +89,8 @@ export function calculateOrderPricing({
   userIsPro = false,
   userCoins = 0,
   useCoins = false,
+  deliveryFeeRs = 0,
+  freeShippingThresholdRs = 0,
   now = new Date(),
 }: CalculateOrderPricingInput): CalculateOrderPricingResult {
   if (!items.length) {
@@ -113,7 +118,7 @@ export function calculateOrderPricing({
     }
 
     const aggregateQty = totalQtyByProduct.get(item.productId) ?? item.quantity;
-    if (product.stock < aggregateQty) {
+    if (product.trackStock !== false && product.stock < aggregateQty) {
       return { ok: false, error: `Insufficient stock for ${product.name}` };
     }
 
@@ -221,13 +226,24 @@ export function calculateOrderPricing({
     coinDiscountInPaisa = coinsUsed * 100;
   }
 
+  // Delivery fee (0 for Pro members, free_shipping coupon, or when threshold is met)
+  const thresholdPaisa = freeShippingThresholdRs > 0 ? freeShippingThresholdRs * 100 : 0;
+  const qualifiesFreeShipping =
+    userIsPro ||
+    coupon?.type === "free_shipping" ||
+    (thresholdPaisa > 0 && subtotalInPaisa >= thresholdPaisa);
+  const shippingFeeInPaisa = qualifiesFreeShipping
+    ? 0
+    : Math.max(0, Math.round(deliveryFeeRs * 100));
+
   const discountInPaisa = couponDiscountInPaisa + coinDiscountInPaisa;
-  const totalInPaisa = Math.max(0, subtotalInPaisa - discountInPaisa);
+  const totalInPaisa = Math.max(0, subtotalInPaisa + shippingFeeInPaisa - discountInPaisa);
 
   return {
     ok: true,
     lineItems,
     subtotalInPaisa,
+    shippingFeeInPaisa,
     couponDiscountInPaisa,
     coinDiscountInPaisa,
     discountInPaisa,

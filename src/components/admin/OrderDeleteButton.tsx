@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { Trash2 } from "lucide-react";
 
 export function OrderDeleteButton({ orderId }: { orderId: string }) {
   const [deleting, setDeleting] = useState(false);
@@ -30,8 +31,9 @@ export function OrderDeleteButton({ orderId }: { orderId: string }) {
       disabled={deleting}
       className={`p-1.5 rounded-lg text-danger hover:bg-danger/10 transition-colors ${deleting ? "opacity-50" : ""}`}
       title="Delete Order"
+      aria-label="Delete Order"
     >
-      🗑️
+      <Trash2 className="w-4 h-4" />
     </button>
   );
 }

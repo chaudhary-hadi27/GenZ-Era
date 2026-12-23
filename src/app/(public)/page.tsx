@@ -15,6 +15,7 @@ import { TrustStrip, Icons } from "@/components/public/TrustStrip";
 import { BroMemberHome } from "@/components/public/BroMemberHome";
 import { MarketingModules } from "@/components/public/MarketingModules";
 import { CategoryScroll } from "@/components/public/CategoryScroll";
+import { HeroBanner } from "@/components/public/HeroBanner";
 import { formatPrice } from "@/lib/utils";
 import { db } from "@/lib/db";
 import { orders } from "@/lib/db/schema";
@@ -49,104 +50,17 @@ export default async function HomePage() {
 
   return (
     <>
-      {/* ── HERO ────────────────────────────────────────────────────────── */}
-      <section
-        className="relative flex items-center overflow-hidden hero-section"
-        style={{
-          backgroundColor: settings.heroMediaUrl ? "transparent" : settings.primaryColor,
-        }}
-      >
-        {settings.heroType === "video" && settings.heroMediaUrl ? (
-          <video
-            src={settings.heroMediaUrl}
-            autoPlay
-            muted
-            loop
-            playsInline
-            className="absolute inset-0 w-full h-full hero-video"
-            style={{
-              objectFit: "cover",
-              objectPosition: "center 15%",
-            }}
-          />
-        ) : null}
-
-        {/* Background Image (if heroType === 'image') */}
-        {settings.heroType === "image" && settings.heroMediaUrl && (
-          <div className="absolute inset-0 overflow-hidden w-full h-full pointer-events-none">
-            <Image
-              src={settings.heroMediaUrl}
-              alt="Hero Showcase"
-              fill
-              priority
-              className="object-cover"
-              style={{
-                objectPosition: `calc(50% + ${(settings.heroProductConfig?.x || 0) / 2}%) calc(50% + ${(settings.heroProductConfig?.y || 0) / 2}%)`,
-                transform: `scale(${settings.heroProductConfig?.scale || 1})`,
-                filter: `blur(${(settings.heroProductConfig?.blur as number) || 0}px)`
-              }}
-              sizes="100vw"
-            />
-          </div>
-        )}
-
-        {/* Gradient overlays for depth */}
-        {!settings.heroMediaUrl && (
-          <>
-            <div className="absolute inset-0" style={{ background: `linear-gradient(to right, ${settings.primaryColor}, ${settings.primaryColor}ee, ${settings.primaryColor}66)` }} />
-            <div
-              className="absolute top-0 right-0 w-[500px] h-[500px] rounded-full opacity-20 blur-3xl"
-              style={{ background: `radial-gradient(circle, ${settings.accentColor}, transparent)` }}
-            />
-          </>
-        )}
-
-        {/* Subtle overlay ensures text readability even with 0 blur bright images */}
-        {settings.heroMediaUrl && (
-          <div className="absolute inset-0 bg-black/10 pointer-events-none" />
-        )}
-
-        <div className="container-pad relative z-10 py-16 lg:py-24">
-          <div className="max-w-2xl">
-            {/* Trust Badge / Anchoring */}
-
-            <h1 className="font-display font-black text-3xl sm:text-5xl lg:text-7xl text-white leading-[1.1] mb-5 tracking-tight drop-shadow-lg">
-              {settings.heroTitle || (
-                <>
-                  Elevate Your <br />
-                  <span className="text-transparent bg-clip-text" style={{ backgroundImage: `linear-gradient(45deg, ${settings.accentColor}, #ff8a00)` }}>Status.</span>
-                </>
-              )}
-            </h1>
-
-            <div className="flex flex-col sm:flex-row sm:items-center gap-4 mb-10 relative z-20 mt-8">
-              <Link
-                href="/products"
-                className="self-start sm:self-auto w-fit inline-flex items-center gap-1.5 sm:gap-2 px-4 py-2 sm:px-8 sm:py-4 rounded-xl font-extrabold text-white text-base sm:text-lg transition-all hover:-translate-y-1 hover:scale-105 active:scale-95 text-center"
-                style={{
-                  background: `linear-gradient(135deg, ${settings.accentColor}, #ff6b35)`,
-                  boxShadow: `0 10px 30px -10px ${settings.accentColor}`,
-                }}
-              >
-                {settings.heroCtaText ?? "Shop Collection"} →
-              </Link>
-            </div>
-
-            {/* Animated Testimonial Carousel Mini */}
-            <div className="bg-white/5 border border-white/10 rounded-2xl p-4 backdrop-blur-md max-w-md hidden sm:block">
-              <div className="flex gap-1 text-accent mb-1 text-sm">
-                {Array.from({ length: (settings.heroTestimonial as any)?.rating || 5 }).map((_, i) => (
-                  <span key={i}>★</span>
-                ))}
-              </div>
-              <p className="text-white/90 text-sm font-medium italic">
-                &quot;{(settings.heroTestimonial as any)?.text || "Absolutely amazing quality! Delivered within the same day. This is the only place I shop from now."}&quot;
-              </p>
-              <p className="text-white/50 text-xs mt-2">— {(settings.heroTestimonial as any)?.author || "Fatima, Karachi"}</p>
-            </div>
-          </div>
-        </div>
-      </section>
+      <HeroBanner
+        heroType={settings.heroType}
+        heroMediaUrl={settings.heroMediaUrl}
+        heroTitle={settings.heroTitle}
+        heroSubtitle={settings.heroSubtitle}
+        heroCtaText={settings.heroCtaText}
+        primaryColor={settings.primaryColor}
+        accentColor={settings.accentColor}
+        config={settings.heroProductConfig}
+        testimonial={settings.heroTestimonial}
+      />
 
 
       {/* ── CATEGORIES ──────────────────────────────────────────────────── */}

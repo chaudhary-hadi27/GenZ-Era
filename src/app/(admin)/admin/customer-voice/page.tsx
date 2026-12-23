@@ -1,8 +1,21 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Image from "next/image";
-import { Button } from "@/components/ui/Button";
+import {
+  BarChart3,
+  Calendar,
+  Check,
+  CheckCheck,
+  Clock,
+  Loader2,
+  Mail,
+  Package,
+  RefreshCw,
+  Star,
+  Trash2,
+  TrendingUp,
+  User,
+} from "lucide-react";
 
 /* ─── Types ─── */
 interface Review {
@@ -32,6 +45,7 @@ interface ContactMessage {
   email: string;
   subject: string | null;
   message: string;
+  isRead?: boolean;
   createdAt: string;
   userOrderCount: number;
 }
@@ -56,41 +70,64 @@ export default function CustomerVoicePage() {
   const [messages, setMessages] = useState<ContactMessage[]>([]);
 
   const [loading, setLoading] = useState(true);
+  const [markingRead, setMarkingRead] = useState(false);
 
   useEffect(() => {
+    const sp = new URLSearchParams(window.location.search);
+    const t = sp.get("tab");
+    const f = sp.get("filter");
+    if (t === "reviews" || t === "survey" || t === "messages") {
+      setTab(t);
+    }
+    if (f === "all" || f === "pending" || f === "approved") {
+      setReviewFilter(f);
+    }
     loadAll();
   }, []);
+
+  async function markMessagesRead(messageId?: string) {
+    setMarkingRead(true);
+    try {
+      const res = await fetch("/api/contact", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(messageId ? { messageId } : { markAllRead: true }),
+      });
+      if (res.ok) {
+        setMessages((prev) =>
+          prev.map((m) =>
+            !messageId || m.id === messageId ? { ...m, isRead: true } : m
+          )
+        );
+      }
+    } finally {
+      setMarkingRead(false);
+    }
+  }
 
   async function loadAll() {
     setLoading(true);
     try {
-      // Load survey + messages
-      const surveyRes = await fetch("/api/survey");
+      const [surveyRes, reviewsRes] = await Promise.all([
+        fetch("/api/survey"),
+        fetch("/api/reviews?all=true&limit=200"),
+      ]);
       const surveyData = await surveyRes.json();
       setResponses(surveyData.responses || []);
       setCounts(surveyData.selectionCounts || {});
       setTotal(surveyData.total || 0);
       setMessages(surveyData.contactMessages || []);
 
-      // Load reviews
-      const productsRes = await fetch("/api/products?limit=200");
-      const productsData = await productsRes.json();
-      const productList: { id: string; name: string }[] = productsData.products || [];
+      const reviewsData = await reviewsRes.json();
+      const reviewRows: Array<Review & { productName?: string | null }> = reviewsData.reviews || [];
       const productMap: Record<string, string> = {};
-      productList.forEach((p) => { productMap[p.id] = p.name; });
-      setProducts(productMap);
-
-      const allReviews: Review[] = [];
-      for (const p of productList) {
-        const res = await fetch(`/api/reviews?productId=${p.id}`);
-        const data = await res.json();
-        if (data.reviews) {
-          const reviewRows = data.reviews.map((r: any) => r.review || r);
-          allReviews.push(...reviewRows);
+      for (const r of reviewRows) {
+        if (r.productId && r.productName) {
+          productMap[r.productId] = r.productName;
         }
       }
-      allReviews.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-      setReviews(allReviews);
+      setProducts(productMap);
+      setReviews(reviewRows);
     } catch (e) {
       console.error("Failed to load customer voice data:", e);
     } finally {
@@ -125,13 +162,14 @@ export default function CustomerVoicePage() {
     : reviews.filter((r) => r.isApproved);
 
   const pendingCount = reviews.filter((r) => !r.isApproved).length;
+  const unreadMessagesCount = messages.filter((m) => m.isRead === false).length;
   const sortedCounts = Object.entries(counts).sort((a, b) => b[1] - a[1]);
   const maxCount = sortedCounts[0]?.[1] || 1;
 
-  const tabs: { key: Tab; label: string; badge?: string; icon: string }[] = [
-    { key: "reviews", label: "Reviews", badge: pendingCount > 0 ? String(pendingCount) : undefined, icon: "⭐" },
-    { key: "survey", label: "Survey", badge: total > 0 ? String(total) : undefined, icon: "📊" },
-    { key: "messages", label: "Messages", badge: messages.length > 0 ? String(messages.length) : undefined, icon: "✉️" },
+  const tabs: { key: Tab; label: string; badge?: string; icon: typeof Star }[] = [
+    { key: "reviews", label: "Reviews", badge: pendingCount > 0 ? String(pendingCount) : undefined, icon: Star },
+    { key: "survey", label: "Survey", badge: total > 0 ? String(total) : undefined, icon: BarChart3 },
+    { key: "messages", label: "Messages", badge: unreadMessagesCount > 0 ? String(unreadMessagesCount) : undefined, icon: Mail },
   ];
 
   return (
@@ -142,37 +180,43 @@ export default function CustomerVoicePage() {
           <h1 className="font-display font-bold text-xl md:text-2xl text-brand">Customer Voice</h1>
           <p className="text-muted text-xs md:text-sm mt-1">Reviews, feedback surveys, and direct messages — all in one place</p>
         </div>
-        <button onClick={loadAll} className="btn-secondary text-sm px-4 py-2">🔄 Refresh</button>
+        <button onClick={loadAll} className="btn-secondary text-sm px-4 py-2 inline-flex items-center gap-1.5">
+          <RefreshCw className="w-4 h-4" />
+          Refresh
+        </button>
       </div>
 
       {/* Tabs */}
       <div className="flex gap-1 bg-surface border border-border rounded-xl p-1 mb-6 overflow-x-auto">
-        {tabs.map((t) => (
-          <button
-            key={t.key}
-            onClick={() => setTab(t.key)}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${
-              tab === t.key
-                ? "bg-brand text-on-brand shadow-md"
-                : "text-muted hover:text-brand hover:bg-surface"
-            }`}
-          >
-            <span>{t.icon}</span>
-            <span>{t.label}</span>
-            {t.badge && (
-              <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
-                tab === t.key ? "bg-white/20 text-white" : "bg-accent/10 text-accent"
-              }`}>
-                {t.badge}
-              </span>
-            )}
-          </button>
-        ))}
+        {tabs.map((t) => {
+          const Icon = t.icon;
+          return (
+            <button
+              key={t.key}
+              onClick={() => setTab(t.key)}
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${
+                tab === t.key
+                  ? "bg-brand text-on-brand shadow-md"
+                  : "text-muted hover:text-brand hover:bg-surface"
+              }`}
+            >
+              <Icon className="w-4 h-4" />
+              <span>{t.label}</span>
+              {t.badge && (
+                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
+                  tab === t.key ? "bg-white/20 text-white" : "bg-accent/10 text-accent"
+                }`}>
+                  {t.badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
       </div>
 
       {loading ? (
         <div className="card text-center py-20">
-          <div className="text-4xl mb-4 animate-spin inline-block">⏳</div>
+          <Loader2 className="w-8 h-8 mx-auto mb-3 animate-spin text-accent" />
           <p className="text-muted text-sm">Loading data…</p>
         </div>
       ) : (
@@ -225,9 +269,9 @@ export default function CustomerVoicePage() {
                       </div>
                       <p className="text-sm font-semibold text-brand mb-1">{review.comment || "(No comment)"}</p>
                       <div className="flex flex-wrap items-center gap-3 text-xs text-muted">
-                        <span>📦 {products[review.productId] || "Unknown Product"}</span>
-                        <span>👤 {review.guestName || "Registered User"}</span>
-                        <span suppressHydrationWarning>📅 {new Date(review.createdAt).toLocaleDateString()}</span>
+                        <span className="inline-flex items-center gap-1"><Package className="w-3.5 h-3.5" /> {products[review.productId] || "Unknown Product"}</span>
+                        <span className="inline-flex items-center gap-1"><User className="w-3.5 h-3.5" /> {review.guestName || "Registered User"}</span>
+                        <span suppressHydrationWarning className="inline-flex items-center gap-1"><Calendar className="w-3.5 h-3.5" /> {new Date(review.createdAt).toLocaleDateString()}</span>
                       </div>
                     </div>
                     <div className="flex gap-2 shrink-0">
@@ -235,17 +279,19 @@ export default function CustomerVoicePage() {
                         <button
                           onClick={() => handleReviewAction(review.id, "approve")}
                           disabled={actioning === review.id}
-                          className="px-3 py-1.5 text-xs font-bold bg-green-500 text-white rounded-lg hover:bg-green-600 transition-colors disabled:opacity-50"
+                          className="px-3 py-1.5 text-xs font-bold bg-green-500 text-white rounded-lg hover:bg-green-600 transition-colors disabled:opacity-50 inline-flex items-center gap-1"
                         >
-                          {actioning === review.id ? "..." : "✅ Approve"}
+                          <Check className="w-3.5 h-3.5" />
+                          {actioning === review.id ? "..." : "Approve"}
                         </button>
                       )}
                       <button
                         onClick={() => handleReviewAction(review.id, "reject")}
                         disabled={actioning === review.id}
-                        className="px-3 py-1.5 text-xs font-bold bg-red-100 text-red-600 rounded-lg hover:bg-red-200 transition-colors disabled:opacity-50"
+                        className="px-3 py-1.5 text-xs font-bold bg-red-100 text-red-600 rounded-lg hover:bg-red-200 transition-colors disabled:opacity-50 inline-flex items-center gap-1"
                       >
-                        {actioning === review.id ? "..." : "🗑️ Delete"}
+                        <Trash2 className="w-3.5 h-3.5" />
+                        {actioning === review.id ? "..." : "Delete"}
                       </button>
                     </div>
                   </div>
@@ -260,7 +306,7 @@ export default function CustomerVoicePage() {
               <div className="grid lg:grid-cols-2 gap-6">
                 {/* Chart */}
                 <div className="card">
-                  <h2 className="font-bold text-base text-brand mb-4">📊 Most Requested Categories</h2>
+                  <h2 className="font-bold text-base text-brand mb-4 flex items-center gap-2"><BarChart3 className="w-4 h-4 text-accent" /> Most Requested Categories</h2>
                   {sortedCounts.length === 0 ? (
                     <p className="text-sm text-muted">No responses yet.</p>
                   ) : (
@@ -287,7 +333,7 @@ export default function CustomerVoicePage() {
 
                 {/* Stats */}
                 <div className="card">
-                  <h2 className="font-bold text-base text-brand mb-4">📈 Feedback Stats</h2>
+                  <h2 className="font-bold text-base text-brand mb-4 flex items-center gap-2"><TrendingUp className="w-4 h-4 text-accent" /> Feedback Stats</h2>
                   <div className="grid grid-cols-2 gap-4">
                     <div className="bg-surface rounded-xl p-4 text-center">
                       <div className="font-display font-bold text-3xl text-brand">{total}</div>
@@ -315,7 +361,7 @@ export default function CustomerVoicePage() {
 
               {/* Recent Responses */}
               <div className="card">
-                <h2 className="font-bold text-base text-brand mb-4">🕐 Recent Responses</h2>
+                <h2 className="font-bold text-base text-brand mb-4 flex items-center gap-2"><Clock className="w-4 h-4 text-accent" /> Recent Responses</h2>
                 {responses.length === 0 ? (
                   <p className="text-sm text-muted py-4 text-center">No survey responses yet.</p>
                 ) : (
@@ -372,7 +418,22 @@ export default function CustomerVoicePage() {
           {/* ─── Messages Tab ─── */}
           {tab === "messages" && (
             <div className="card">
-              <h2 className="font-bold text-base text-brand mb-4">✉️ Direct Messages</h2>
+              <div className="flex items-center justify-between gap-3 mb-4">
+                <h2 className="font-bold text-base text-brand flex items-center gap-2">
+                  <Mail className="w-4 h-4 text-accent" /> Direct Messages
+                </h2>
+                {unreadMessagesCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => markMessagesRead()}
+                    disabled={markingRead}
+                    className="btn-secondary text-xs px-3 py-1.5 inline-flex items-center gap-1.5"
+                  >
+                    <CheckCheck className="w-3.5 h-3.5 text-success" />
+                    {markingRead ? "Updating…" : `Mark all read (${unreadMessagesCount})`}
+                  </button>
+                )}
+              </div>
               {messages.length === 0 ? (
                 <p className="text-sm text-muted py-4 text-center">No messages received yet via the Contact Us form.</p>
               ) : (
@@ -384,11 +445,12 @@ export default function CustomerVoicePage() {
                         <th className="text-left py-2.5 px-3 text-xs font-bold text-muted uppercase tracking-wider">History</th>
                         <th className="text-left py-2.5 px-3 text-xs font-bold text-muted uppercase tracking-wider min-w-[200px]">Message</th>
                         <th className="text-left py-2.5 px-3 text-xs font-bold text-muted uppercase tracking-wider">Date</th>
+                        <th className="text-right py-2.5 px-3 text-xs font-bold text-muted uppercase tracking-wider">Status</th>
                       </tr>
                     </thead>
                     <tbody>
                       {messages.map((m) => (
-                        <tr key={m.id} className="border-b border-border/50 hover:bg-surface/50 transition-colors">
+                        <tr key={m.id} className={`border-b border-border/50 hover:bg-surface/50 transition-colors ${m.isRead === false ? "bg-accent/5" : ""}`}>
                           <td className="py-3 px-3">
                             <div className="font-semibold text-text">{m.name}</div>
                             <div className="text-xs text-muted">
@@ -414,6 +476,24 @@ export default function CustomerVoicePage() {
                               month: "short",
                               hour: "2-digit",
                             })}
+                          </td>
+                          <td className="py-3 px-3 text-right whitespace-nowrap">
+                            {m.isRead === false ? (
+                              <button
+                                type="button"
+                                onClick={() => markMessagesRead(m.id)}
+                                disabled={markingRead}
+                                className="text-xs font-bold text-accent hover:underline inline-flex items-center gap-1"
+                              >
+                                <Check className="w-3.5 h-3.5" />
+                                Mark read
+                              </button>
+                            ) : (
+                              <span className="text-xs text-muted inline-flex items-center gap-1">
+                                <CheckCheck className="w-3.5 h-3.5 text-success" />
+                                Read
+                              </span>
+                            )}
                           </td>
                         </tr>
                       ))}

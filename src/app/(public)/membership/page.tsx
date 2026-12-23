@@ -1,10 +1,23 @@
-import { getBrandSettings } from "@/lib/db/queries";
-import Link from "next/link";
+import { getActiveProMemberCount, getBrandSettings } from "@/lib/db/queries";
+import { resolveMembershipPricing } from "@/lib/membership";
 import { MembershipForm } from "@/components/public/MembershipForm";
 
 export default async function MembershipPage() {
-  const settings = await getBrandSettings();
-  const paymentMethods = (settings.paymentCredentials as any[]) || [];
+  const [settings, activeMembers] = await Promise.all([
+    getBrandSettings(),
+    getActiveProMemberCount(),
+  ]);
+  const paymentMethods =
+    (settings.paymentCredentials as Array<{
+      platform: string;
+      accountNumber: string;
+      accountName: string;
+    }>) || [];
+  const pricingOptions = resolveMembershipPricing(
+    settings.membershipPricing,
+    settings.membershipFee
+  );
+  const startingPrice = pricingOptions[0]?.price ?? settings.membershipFee ?? 999;
 
   return (
     <div className="min-h-screen bg-surface selection:bg-accent selection:text-on-accent pb-20">
@@ -27,33 +40,17 @@ export default async function MembershipPage() {
             Manual Bank/Mobile Transfer process
           </p>
 
-          {/* Trust avatars + count */}
-          <div className="flex items-center justify-center gap-4 mt-8">
-            <div className="flex -space-x-3">
-              {/* Generate 8 diverse avatars */}
-              {["seed1", "seed2", "seed3", "seed4", "seed5", "seed6", "seed7", "seed8"].map((seed, i) => (
-                <div
-                  key={seed}
-                  className="w-9 h-9 sm:w-11 sm:h-11 rounded-full border-2 border-surface overflow-hidden bg-accent/10 shadow-md"
-                  style={{ zIndex: 8 - i }}
-                >
-                  {/* Use dicebear for avatar variety */}
-                  <img
-                    src={`https://api.dicebear.com/7.x/avataaars/svg?seed=${seed}&backgroundColor=b6e3f4,c0aede,d1d4f9,ffd5dc,ffdfbf`}
-                    alt="member"
-                    className="w-full h-full object-cover"
-                  />
+          {/* Trust avatars + real member count */}
+          {activeMembers > 0 && (
+            <div className="flex items-center justify-center gap-4 mt-8">
+              <div className="text-center">
+                <div className="font-black text-main text-sm sm:text-base">
+                  {activeMembers.toLocaleString()} Active {activeMembers === 1 ? "Member" : "Members"}
                 </div>
-              ))}
-              <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-full border-2 border-surface bg-accent flex items-center justify-center text-white text-[10px] font-black shadow-md">
-                +1.5K
+                <div className="text-xs text-muted font-medium">Already inside the circle</div>
               </div>
             </div>
-            <div className="text-left">
-              <div className="font-black text-main text-sm sm:text-base">1,500+ Members</div>
-              <div className="text-xs text-muted font-medium">Already inside the circle</div>
-            </div>
-          </div>
+          )}
 
           {/* CTA to join */}
           <div className="mt-8">
@@ -61,7 +58,7 @@ export default async function MembershipPage() {
               href="#join-form"
               className="inline-flex items-center gap-2 px-8 py-3.5 rounded-2xl bg-gradient-to-r from-accent to-orange-500 text-white font-black text-base shadow-xl shadow-accent/25 hover:-translate-y-1 hover:shadow-2xl transition-all"
             >
-              Join Now — Rs. {(settings.membershipFee ?? 999).toLocaleString()}
+              Join Now — Rs. {startingPrice.toLocaleString()}
               <span className="ml-1">→</span>
             </a>
             <p className="text-xs text-muted mt-3">One-time payment · Activate within 1-2 hours</p>
@@ -115,13 +112,12 @@ export default async function MembershipPage() {
               </ul>
               <div className="mt-10 flex items-end gap-3">
                 <div>
-                  <div className="text-muted text-sm line-through font-bold mb-1 opacity-50">Rs. 2,500</div>
                   <div className="text-4xl sm:text-5xl font-black text-main tracking-tighter">
-                    Rs. {(settings.membershipFee ?? 999).toLocaleString()}
+                    Rs. {startingPrice.toLocaleString()}
                   </div>
                 </div>
                 <div className="bg-accent/10 text-accent text-[9px] font-black px-3 py-1 rounded-full mb-1 uppercase tracking-widest border border-accent/20">
-                  One-time Fee
+                  Starting Plan
                 </div>
               </div>
             </div>
@@ -139,12 +135,7 @@ export default async function MembershipPage() {
         </div>
         <MembershipForm
           methods={paymentMethods}
-          pricingOptions={[
-            { months: 1,  label: "1 Month",  price: settings.membershipFee ?? 999,                          badge: "" },
-            { months: 3,  label: "3 Months", price: Math.round((settings.membershipFee ?? 999) * 2.5),      badge: "Popular" },
-            { months: 6,  label: "6 Months", price: Math.round((settings.membershipFee ?? 999) * 4.5),      badge: "Save 25%" },
-            { months: 12, label: "1 Year",   price: Math.round((settings.membershipFee ?? 999) * 8),        badge: "Best Value" },
-          ]}
+          pricingOptions={pricingOptions}
         />
       </section>
     </div>

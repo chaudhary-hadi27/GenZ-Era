@@ -2,6 +2,21 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import {
+  AlertTriangle,
+  Banknote,
+  Check,
+  CheckCircle2,
+  Clock,
+  Coins,
+  Crown,
+  Lightbulb,
+  Mail,
+  Search,
+  Users,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 
 interface User {
   id: string;
@@ -26,7 +41,7 @@ interface MembershipRequest {
   amount: number;
   durationMonths: number;
   status: "pending" | "approved" | "rejected";
-  createdAt: string;
+  createdAt: string | Date;
 }
 
 interface DurationPricing {
@@ -49,9 +64,9 @@ function ExpiryBadge({ expiresAt }: { expiresAt: string | Date | null }) {
   const days = getDaysLeft(expiresAt);
   if (days === null) return null;
   if (days < 0) return <span className="text-[10px] font-bold text-red-600 bg-red-50 border border-red-200 px-2 py-0.5 rounded-full">Expired</span>;
-  if (days <= 3) return <span className="text-[10px] font-bold text-red-600 bg-red-50 border border-red-200 px-2 py-0.5 rounded-full">⚠️ {days}d left</span>;
-  if (days <= 7) return <span className="text-[10px] font-bold text-amber-600 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">⏳ {days}d left</span>;
-  return <span className="text-[10px] font-bold text-green-600 bg-green-50 border border-green-200 px-2 py-0.5 rounded-full">✅ {days}d left</span>;
+  if (days <= 3) return <span className="inline-flex items-center gap-1 text-[10px] font-bold text-red-600 bg-red-50 border border-red-200 px-2 py-0.5 rounded-full"><AlertTriangle className="w-3 h-3" /> {days}d left</span>;
+  if (days <= 7) return <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-600 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full"><Clock className="w-3 h-3" /> {days}d left</span>;
+  return <span className="inline-flex items-center gap-1 text-[10px] font-bold text-green-600 bg-green-50 border border-green-200 px-2 py-0.5 rounded-full"><CheckCircle2 className="w-3 h-3" /> {days}d left</span>;
 }
 
 // ── Default pricing ──
@@ -81,6 +96,7 @@ export function PeopleClient({
   const [pricing, setPricing] = useState<DurationPricing[]>(initialPricing);
   const [savingPricing, setSavingPricing] = useState(false);
   const [pricingSaved, setPricingSaved] = useState(false);
+  const [pricingError, setPricingError] = useState<string | null>(null);
 
   // ── Filtering ──
   const pendingRequests = requests.filter((r) => r.status === "pending");
@@ -152,7 +168,7 @@ export function PeopleClient({
       });
       if (res.ok) {
         setWarnedUsers((prev) => new Set([...prev, userId]));
-        alert("✅ Renewal reminder sent!");
+        alert("Renewal reminder sent!");
       }
     } finally { setLoadingId(null); }
   }
@@ -180,23 +196,34 @@ export function PeopleClient({
   // ── Pricing save ──
   async function savePricing() {
     setSavingPricing(true);
+    setPricingError(null);
+    setPricingSaved(false);
     try {
-      await fetch("/api/settings/membership-pricing", {
-        method: "POST",
+      const res = await fetch("/api/settings/membership-pricing", {
+        method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ pricing }),
       });
+      if (!res.ok) {
+        const err = (await res.json().catch(() => ({}))) as { error?: string };
+        setPricingError(err.error || "Failed to save membership pricing");
+        return;
+      }
       setPricingSaved(true);
       setTimeout(() => setPricingSaved(false), 3000);
-    } finally { setSavingPricing(false); }
+    } catch {
+      setPricingError("Network error while saving membership pricing");
+    } finally {
+      setSavingPricing(false);
+    }
   }
 
-  const tabs: { key: Tab; label: string; icon: string; count?: number }[] = [
-    { key: "all", label: "All Users", icon: "👥", count: users.length },
-    { key: "pending", label: "Pending Requests", icon: "⏳", count: pendingRequests.length },
-    { key: "approved", label: "Pro Members", icon: "👑", count: proUsers.length },
-    { key: "warned", label: "Expiring Soon", icon: "⚠️", count: expiringUserIds.size + warnedUsers.size },
-    { key: "pricing", label: "Pricing", icon: "💰" },
+  const tabs: { key: Tab; label: string; icon: LucideIcon; count?: number }[] = [
+    { key: "all", label: "All Users", icon: Users, count: users.length },
+    { key: "pending", label: "Pending Requests", icon: Clock, count: pendingRequests.length },
+    { key: "approved", label: "Pro Members", icon: Crown, count: proUsers.length },
+    { key: "warned", label: "Expiring Soon", icon: AlertTriangle, count: expiringUserIds.size + warnedUsers.size },
+    { key: "pricing", label: "Pricing", icon: Banknote },
   ];
 
   return (
@@ -209,23 +236,26 @@ export function PeopleClient({
 
       {/* Tabs */}
       <div className="flex gap-1 bg-surface border border-border rounded-xl p-1 overflow-x-auto">
-        {tabs.map((t) => (
-          <button key={t.key} onClick={() => setTab(t.key)}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${tab === t.key ? "bg-brand text-on-brand shadow-md" : "text-muted hover:text-brand hover:bg-surface"}`}
-          >
-            <span>{t.icon}</span>
-            <span>{t.label}</span>
-            {t.count !== undefined && t.count > 0 && (
-              <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${tab === t.key ? "bg-white/20 text-white" : "bg-accent/10 text-accent"}`}>{t.count}</span>
-            )}
-          </button>
-        ))}
+        {tabs.map((t) => {
+          const Icon = t.icon;
+          return (
+            <button key={t.key} onClick={() => setTab(t.key)}
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-bold transition-all whitespace-nowrap ${tab === t.key ? "bg-brand text-on-brand shadow-md" : "text-muted hover:text-brand hover:bg-surface"}`}
+            >
+              <Icon className="w-4 h-4" />
+              <span>{t.label}</span>
+              {t.count !== undefined && t.count > 0 && (
+                <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${tab === t.key ? "bg-white/20 text-white" : "bg-accent/10 text-accent"}`}>{t.count}</span>
+              )}
+            </button>
+          );
+        })}
       </div>
 
       {/* Search */}
       {tab !== "pricing" && (
         <div className="relative w-full max-w-sm">
-          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted text-sm">🔍</span>
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
           <input type="text" placeholder="Search by name or email…" value={search} onChange={(e) => setSearch(e.target.value)}
             className="w-full pl-9 pr-4 py-2 rounded-lg border border-border bg-glass focus:border-accent outline-none text-sm"
           />
@@ -237,7 +267,7 @@ export function PeopleClient({
         <div className="space-y-4">
           {pendingRequests.length === 0 ? (
             <div className="card py-16 text-center border-dashed border-2">
-              <div className="text-4xl mb-4 opacity-40">🙌</div>
+              <CheckCircle2 className="w-10 h-10 text-success mx-auto mb-3 opacity-60" />
               <h3 className="text-lg font-bold text-brand">All caught up!</h3>
               <p className="text-sm text-muted">No pending membership requests.</p>
             </div>
@@ -252,15 +282,22 @@ export function PeopleClient({
         <div className="card p-5 md:p-6 space-y-5">
           <div className="flex items-center justify-between flex-wrap gap-4">
             <div>
-              <h3 className="text-sm font-bold text-brand">💰 Membership Pricing</h3>
+              <h3 className="text-sm font-bold text-brand flex items-center gap-1.5"><Banknote className="w-4 h-4 text-accent" /> Membership Pricing</h3>
               <p className="text-xs text-muted mt-1">Set prices for each duration. These appear on the /membership page.</p>
             </div>
             <button onClick={savePricing} disabled={savingPricing}
-              className={`px-5 py-2 rounded-xl text-sm font-bold transition-all ${pricingSaved ? "bg-success text-white" : "bg-brand text-on-brand hover:opacity-90"} disabled:opacity-50`}
+              className={`px-5 py-2 rounded-xl text-sm font-bold transition-all inline-flex items-center gap-1.5 ${pricingSaved ? "bg-success text-white" : "bg-brand text-on-brand hover:opacity-90"} disabled:opacity-50`}
             >
-              {pricingSaved ? "✅ Saved!" : savingPricing ? "Saving…" : "Save Pricing"}
+              {pricingSaved ? <><Check className="w-4 h-4" /> Saved!</> : savingPricing ? "Saving…" : "Save Pricing"}
             </button>
           </div>
+
+          {pricingError && (
+            <div className="p-3 rounded-xl bg-danger/10 border border-danger/20 text-xs font-semibold text-danger flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              <span>{pricingError}</span>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             {pricing.map((opt, i) => (
@@ -290,8 +327,9 @@ export function PeopleClient({
             ))}
           </div>
 
-          <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 text-xs text-blue-700 font-medium">
-            💡 Custom duration pricing on /membership is auto-calculated based on the <strong>1 Month</strong> price × number of months.
+          <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 text-xs text-blue-700 font-medium flex items-center gap-2">
+            <Lightbulb className="w-4 h-4 shrink-0" />
+            <span>Custom duration pricing on /membership is auto-calculated based on the <strong>1 Month</strong> price × number of months.</span>
           </div>
         </div>
       )}
@@ -314,7 +352,7 @@ export function PeopleClient({
               </thead>
               <tbody>
                 {filteredUsers.length === 0 ? (
-                  <tr><td colSpan={7} className="text-center py-12 text-muted"><div className="text-2xl mb-2">🔍</div><div className="text-sm">No users found</div></td></tr>
+                  <tr><td colSpan={7} className="text-center py-12 text-muted"><Search className="w-6 h-6 mx-auto mb-2 opacity-60" /><div className="text-sm">No users found</div></td></tr>
                 ) : filteredUsers.map((user) => {
                   const days = getDaysLeft(user.proExpiresAt);
                   const isExpiring = days !== null && days <= 7;
@@ -342,7 +380,7 @@ export function PeopleClient({
                       </td>
                       <td>
                         {user.isPro
-                          ? <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-600 border border-amber-200">👑 PRO</span>
+                          ? <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-50 text-amber-600 border border-amber-200"><Crown className="w-3 h-3" /> PRO</span>
                           : <span className="text-xs text-muted">Standard</span>}
                       </td>
                       <td>
@@ -358,22 +396,22 @@ export function PeopleClient({
                           </div>
                         ) : <span className="text-xs text-muted">—</span>}
                       </td>
-                      <td><span className="text-sm font-bold text-amber-600">🪙 {user.coins ?? 0}</span></td>
+                      <td><span className="inline-flex items-center gap-1 text-sm font-bold text-amber-600"><Coins className="w-3.5 h-3.5" /> {user.coins ?? 0}</span></td>
                       <td className="text-xs text-muted whitespace-nowrap">{user.createdAt ? new Date(user.createdAt).toLocaleDateString() : "N/A"}</td>
                       <td className="text-right">
                         <div className="flex items-center justify-end gap-1.5 flex-wrap">
                           {user.isPro && (isExpiring || isExpired || isWarnedManually) && (
                             <button onClick={() => sendWarnNotification(user.id, isExpired ? "expired" : "expiring_soon")} disabled={loadingId === user.id}
-                              className="px-2.5 py-1.5 text-[10px] font-bold bg-amber-50 text-amber-600 hover:bg-amber-100 border border-amber-200 rounded-lg transition-colors disabled:opacity-50"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[10px] font-bold bg-amber-50 text-amber-600 hover:bg-amber-100 border border-amber-200 rounded-lg transition-colors disabled:opacity-50"
                             >
-                              {isWarnedManually ? "✉️ Reminded" : "⚠️ Remind"}
+                              {isWarnedManually ? <><Mail className="w-3 h-3" /> Reminded</> : <><AlertTriangle className="w-3 h-3" /> Remind</>}
                             </button>
                           )}
                           {user.isPro && !isExpiring && !isExpired && !isWarnedManually && (
                             <button onClick={() => sendWarnNotification(user.id, "expiring_soon")} disabled={loadingId === user.id}
-                              className="px-2.5 py-1.5 text-[10px] font-bold bg-surface text-muted hover:text-amber-600 border border-border rounded-lg transition-colors disabled:opacity-50"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[10px] font-bold bg-surface text-muted hover:text-amber-600 border border-border rounded-lg transition-colors disabled:opacity-50"
                             >
-                              ✉️ Remind
+                              <Mail className="w-3 h-3" /> Remind
                             </button>
                           )}
                           <button onClick={() => togglePro(user.id, user.isPro ?? false)} disabled={loadingId === user.id}
@@ -400,7 +438,7 @@ export function PeopleClient({
       {/* Approved requests list under Pro tab */}
       {tab === "approved" && approvedRequests.length > 0 && (
         <div className="space-y-3 mt-4">
-          <h3 className="font-bold text-sm text-brand">✅ Approved Requests History</h3>
+          <h3 className="font-bold text-sm text-brand flex items-center gap-1.5"><CheckCircle2 className="w-4 h-4 text-success" /> Approved Requests History</h3>
           {approvedRequests.map((req) => (
             <RequestCard key={req.id} req={req} processingReq={processingReq} onAction={handleReqAction} readOnly />
           ))}
@@ -453,14 +491,14 @@ function RequestCard({ req, processingReq, onAction, readOnly = false }: {
         {req.status === "pending" && !readOnly && (
           <div className="flex gap-2 pt-1">
             <button onClick={() => onAction(req.id, req.userId, "approved", req.durationMonths)} disabled={processingReq === req.id}
-              className="px-6 py-2 bg-success text-white text-xs font-bold rounded-lg hover:opacity-90 disabled:opacity-50 transition-all"
+              className="px-6 py-2 bg-success text-white text-xs font-bold rounded-lg hover:opacity-90 disabled:opacity-50 transition-all inline-flex items-center gap-1.5"
             >
-              ✅ Approve & Activate Pro
+              <Check className="w-3.5 h-3.5" /> Approve &amp; Activate Pro
             </button>
             <button onClick={() => onAction(req.id, req.userId, "rejected", req.durationMonths)} disabled={processingReq === req.id}
-              className="px-6 py-2 bg-surface border border-danger text-danger text-xs font-bold rounded-lg hover:bg-danger/5 disabled:opacity-50 transition-all"
+              className="px-6 py-2 bg-surface border border-danger text-danger text-xs font-bold rounded-lg hover:bg-danger/5 disabled:opacity-50 transition-all inline-flex items-center gap-1.5"
             >
-              ❌ Reject
+              <X className="w-3.5 h-3.5" /> Reject
             </button>
           </div>
         )}

@@ -1,13 +1,23 @@
+import Link from "next/link";
+import { Banknote, Tag, Ticket } from "lucide-react";
 import { db } from "@/lib/db";
 import { deals, coupons, categories, products } from "@/lib/db/schema";
 import { desc, eq } from "drizzle-orm";
 import { formatPrice } from "@/lib/utils";
 import { DealFormClient } from "@/components/admin/DealFormClient";
 import { CouponFormClient } from "@/components/admin/CouponFormClient";
+import { MetricCard } from "@/components/admin/charts/MetricCard";
 
 export const revalidate = 0; // always fresh for admin dashboard
 
-export default async function AdminDealsPage() {
+export default async function AdminDealsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ dealStatus?: string }>;
+}) {
+  const params = await searchParams;
+  const dealStatus = params?.dealStatus ?? "all";
+
   const [allDeals, allCoupons, allCategories, allProducts] = await Promise.all([
     db.select().from(deals).orderBy(desc(deals.createdAt)).limit(50),
     db.select().from(coupons).orderBy(desc(coupons.createdAt)).limit(50),
@@ -19,12 +29,18 @@ export default async function AdminDealsPage() {
   const activeDeals = allDeals.filter(
     (d) => d.isActive && d.startsAt <= now && (!d.endsAt || d.endsAt > now)
   );
+  const filteredDeals = allDeals.filter((d) => {
+    const active = d.isActive && d.startsAt <= now && (!d.endsAt || d.endsAt > now);
+    if (dealStatus === "active") return active;
+    if (dealStatus === "inactive") return !active;
+    return true;
+  });
 
   return (
     <div className="p-4 md:p-8 space-y-6 md:space-y-8">
-      <div className="flex items-start justify-between">
+      <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="font-display font-bold text-2xl text-brand">Deals & Coupon Engine</h1>
+          <h1 className="font-display font-bold text-2xl text-brand">Deals &amp; Coupon Engine</h1>
           <p className="text-muted text-sm mt-1">Create automated sales, bundles, and promo codes</p>
         </div>
         <div className="flex gap-2">
@@ -33,33 +49,45 @@ export default async function AdminDealsPage() {
         </div>
       </div>
 
-      {/* Active deals summary */}
-      <div className="grid grid-cols-3 gap-4">
-        {[
-          { label: "Active Deals", value: activeDeals.length, icon: "🏷️", color: "text-success" },
-          { label: "Total Coupons", value: allCoupons.length, icon: "🎟️", color: "text-accent" },
-          {
-            label: "Revenue from Deals",
-            value: formatPrice(allDeals.reduce((s, d) => s + d.revenueGenerated, 0)),
-            icon: "💰",
-            color: "text-brand",
-          },
-        ].map((s) => (
-          <div key={s.label} className="card-sm">
-            <span className="text-2xl">{s.icon}</span>
-            <div className={`font-display font-bold text-2xl mt-1 ${s.color}`}>{s.value}</div>
-            <div className="text-xs text-muted">{s.label}</div>
-          </div>
-        ))}
+      {/* Shared stat cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <MetricCard
+          label="Active Deals"
+          value={activeDeals.length}
+          icon={Tag}
+          tone="success"
+          href="/admin/deals?dealStatus=active"
+          active={dealStatus === "active"}
+        />
+        <MetricCard
+          label="Total Coupons"
+          value={allCoupons.length}
+          icon={Ticket}
+          tone="accent"
+        />
+        <MetricCard
+          label="Revenue from Deals"
+          value={formatPrice(allDeals.reduce((s, d) => s + d.revenueGenerated, 0))}
+          icon={Banknote}
+        />
       </div>
 
       {/* Deals table */}
       <div className="card p-0 overflow-hidden">
-        <div className="px-5 py-4 border-b border-border flex items-center justify-between">
-          <h2 className="font-bold text-base text-brand">All Deals ({allDeals.length})</h2>
-          <div className="flex items-center gap-2 text-xs text-muted font-medium">
-            <span className="w-2 h-2 rounded-full bg-success inline-block" /> Active
-            <span className="w-2 h-2 rounded-full bg-muted inline-block ml-2" /> Inactive
+        <div className="px-5 py-4 border-b border-border flex flex-wrap items-center justify-between gap-3">
+          <h2 className="font-bold text-base text-brand">All Deals ({filteredDeals.length})</h2>
+          <div className="inline-flex rounded-xl bg-glass border border-border p-0.5 text-xs font-semibold">
+            {(["all", "active", "inactive"] as const).map((st) => (
+              <Link
+                key={st}
+                href={st === "all" ? "/admin/deals" : `/admin/deals?dealStatus=${st}`}
+                className={`px-3 py-1 rounded-lg capitalize transition-colors ${
+                  dealStatus === st ? "bg-accent text-white" : "text-muted hover:text-text"
+                }`}
+              >
+                {st}
+              </Link>
+            ))}
           </div>
         </div>
         <div className="overflow-x-auto">
@@ -77,14 +105,14 @@ export default async function AdminDealsPage() {
               </tr>
             </thead>
             <tbody>
-              {allDeals.length === 0 ? (
+              {filteredDeals.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="text-center py-10 text-muted">
-                    No deals yet. Create your first deal above.
+                    No deals match this filter.
                   </td>
                 </tr>
               ) : (
-                allDeals.map((d) => {
+                filteredDeals.map((d) => {
                   const isActive =
                     d.isActive && d.startsAt <= now && (!d.endsAt || d.endsAt > now);
                   return (

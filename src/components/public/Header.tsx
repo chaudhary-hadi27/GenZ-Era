@@ -8,6 +8,7 @@ import { useCartStore } from "@/store/cartStore";
 import { useUIStore } from "@/store/uiStore";
 import { cn } from "@/lib/utils";
 import { formatPrice } from "@/lib/utils";
+import { Heart, Package, Search, Settings, ShoppingBag, User } from "lucide-react";
 
 interface HeaderProps {
   brandName: string;
@@ -69,20 +70,20 @@ function AccountDropdown({ session }: { session: ReturnType<typeof useSession>["
 
           <div className="py-1.5">
             <Link href="/account" onClick={() => setOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-text hover:bg-surface transition-colors">
-              <span>👤</span> My Account
+              <User className="w-4 h-4 text-muted" /> My Account
             </Link>
             <Link href="/orders" onClick={() => setOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-text hover:bg-surface transition-colors">
-              <span>📦</span> My Orders
+              <Package className="w-4 h-4 text-muted" /> My Orders
             </Link>
             <Link href="/wishlist" onClick={() => setOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-text hover:bg-surface transition-colors">
-              <span>❤️</span> Wishlist
+              <Heart className="w-4 h-4 text-red-500" /> Wishlist
             </Link>
 
             {isAdmin && (
               <>
                 <div className="border-t border-border mx-3 my-1" />
                 <Link href="/admin/analytics" onClick={() => setOpen(false)} className="flex items-center gap-3 px-4 py-2.5 text-sm text-accent font-semibold hover:bg-accent/5 transition-colors">
-                  <span>⚙️</span> Admin Panel
+                  <Settings className="w-4 h-4" /> Admin Panel
                 </Link>
               </>
             )}
@@ -258,14 +259,14 @@ export function Header({ brandName, logoUrl, accentColor = "#e94560" }: HeaderPr
                 )}
               </div>
             ) : (
-              <button onClick={() => setSearchOpen(true)} className="btn-icon w-9 h-9 rounded-xl" aria-label="Search">🔍</button>
+              <button onClick={() => setSearchOpen(true)} className="btn-icon w-9 h-9 rounded-xl flex items-center justify-center" aria-label="Search"><Search className="w-4 h-4" /></button>
             )}
           </div>
 
-          <Link href="/wishlist" className="btn-icon w-9 h-9 rounded-xl hidden md:flex items-center justify-center" aria-label="Wishlist">❤️</Link>
+          <Link href="/wishlist" className="btn-icon w-9 h-9 rounded-xl hidden md:flex items-center justify-center" aria-label="Wishlist"><Heart className="w-4 h-4 text-red-500" /></Link>
 
           <button onClick={toggleCart} className="relative btn-icon w-9 h-9 rounded-xl flex items-center justify-center" aria-label="Cart">
-            🛒
+            <ShoppingBag className="w-4 h-4" />
             {mounted && totalItems > 0 && (
               <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] rounded-full text-white text-[10px] font-bold flex items-center justify-center px-1"
                 style={{ background: accentColor }}>

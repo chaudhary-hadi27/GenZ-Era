@@ -72,8 +72,8 @@ export default async function ProductPage({ params }: Props) {
   const savingsPct = comparePrice ? discountPercent(comparePrice, displayPrice) : 0;
 
   const isLowStock = product.stock > 0 && product.stock <= product.lowStockThreshold;
-  const isOutOfStock = product.stock <= 0;
-  const images = (product.images ?? []) as Array<{ url: string; publicId: string; alt: string; isCover: boolean }>;
+  const isOutOfStock = product.trackStock !== false && product.stock <= 0;
+  const images = (product.images ?? []) as Array<{ url: string; publicId: string; alt: string; isCover: boolean; color?: string }>;
   const variants = (product.variants ?? []) as Array<{ type: string; options: Array<{ label: string; priceModifier: number; stock: number }> }>;
 
   // Find combo products (type=combo related products)
@@ -103,7 +103,7 @@ export default async function ProductPage({ params }: Props) {
               url: `${process.env.NEXT_PUBLIC_APP_URL || "https://localhost:3000"}/products/${product.slug}`,
               priceCurrency: "PKR",
               price: (displayPrice / 100).toFixed(2),
-              availability: product.stock > 0
+              availability: product.trackStock === false || product.stock > 0
                 ? "https://schema.org/InStock"
                 : "https://schema.org/OutOfStock",
               ...(comparePrice && comparePrice > displayPrice
@@ -151,7 +151,7 @@ export default async function ProductPage({ params }: Props) {
             <h1 className="font-display font-extrabold text-3xl md:text-4xl text-brand leading-tight">
               {product.name}
             </h1>
-            <WishlistButton productId={product.id} className="w-10 h-10 shrink-0 shadow-sm" iconSize="text-lg" />
+            <WishlistButton productId={product.id} className="w-10 h-10 shrink-0 shadow-sm" iconSize="w-5 h-5" />
           </div>            {/* Rating + social proof - Compact group for mobile */}
             <div className="flex flex-wrap items-center gap-y-2 gap-x-4 mb-4 pb-4 border-b border-border/50">
               {product.reviewCount > 0 && (
@@ -295,7 +295,12 @@ export default async function ProductPage({ params }: Props) {
             )}
 
             {/* AI Advisor — branded with store name */}
-            <AIAdvisor productSlug={product.slug} brandName={settings.name} logoUrl={settings.logoUrl} />
+            <AIAdvisor
+              productSlug={product.slug}
+              brandName={settings.name}
+              logoUrl={settings.logoUrl}
+              whatsappNumber={settings.whatsappNumber}
+            />
           </div>
         </div>
 

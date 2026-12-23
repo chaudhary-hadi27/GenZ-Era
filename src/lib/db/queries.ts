@@ -8,6 +8,7 @@
 import { cache } from "react";
 import { db } from "./index";
 import { paisaToRs, rsToPaisa } from "@/lib/utils";
+import { zeroFillDailySeries } from "@/lib/reports";
 import {
   products,
   categories,
@@ -24,6 +25,8 @@ import {
   users,
   relatedProducts,
   blogPosts,
+  membershipRequests,
+  contactMessages,
 } from "./schema";
 import {
   eq,
@@ -36,6 +39,7 @@ import {
   ne,
   inArray,
   isNull,
+  isNotNull,
   gte,
   lte,
   sql,
@@ -143,6 +147,7 @@ const publicProductColumns = {
   compareAtPriceInPaisa: products.compareAtPriceInPaisa,
   sku: products.sku,
   stock: products.stock,
+  trackStock: products.trackStock,
   lowStockThreshold: products.lowStockThreshold,
   weightGrams: products.weightGrams,
   images: products.images,
@@ -481,6 +486,7 @@ export async function createOrder(data: {
     unitPriceInPaisa: number;
   }>;
   subtotalInPaisa: number;
+  shippingFeeInPaisa?: number;
   discountInPaisa: number;
   totalInPaisa: number;
   paymentMethod: typeof orders.$inferInsert["paymentMethod"];
@@ -495,12 +501,12 @@ export async function createOrder(data: {
   return db.transaction(async (tx) => {
     const orderNumber = await generateOrderNumber(tx);
 
-    // Atomically decrement stock for each item; fail & roll back if stock is insufficient
+    // Atomically decrement stock when trackStock is true; always increment totalSales
     for (const item of data.items) {
       const updated = await tx
         .update(products)
         .set({
-          stock: sql`${products.stock} - ${item.quantity}`,
+          stock: sql`CASE WHEN ${products.trackStock} THEN ${products.stock} - ${item.quantity} ELSE ${products.stock} END`,
           totalSales: sql`${products.totalSales} + ${item.quantity}`,
         })
         .where(
@@ -508,7 +514,7 @@ export async function createOrder(data: {
             eq(products.id, item.productId),
             eq(products.isActive, true),
             isNull(products.deletedAt),
-            gte(products.stock, item.quantity)
+            or(eq(products.trackStock, false), gte(products.stock, item.quantity))
           )
         )
         .returning({ id: products.id });
@@ -525,6 +531,7 @@ export async function createOrder(data: {
         userId: data.userId,
         shippingAddress: data.shippingAddress,
         subtotalInPaisa: data.subtotalInPaisa,
+        shippingFeeInPaisa: data.shippingFeeInPaisa ?? 0,
         discountInPaisa: data.discountInPaisa,
         totalInPaisa: data.totalInPaisa,
         paymentMethod: data.paymentMethod,
@@ -766,7 +773,7 @@ export async function cancelOrder(orderId: string, userId: string) {
         await tx
           .update(products)
           .set({
-            stock: sql`${products.stock} + ${item.quantity}`,
+            stock: sql`CASE WHEN ${products.trackStock} THEN ${products.stock} + ${item.quantity} ELSE ${products.stock} END`,
             totalSales: sql`GREATEST(0, ${products.totalSales} - ${item.quantity})`,
           })
           .where(eq(products.id, item.productId));
@@ -934,6 +941,9 @@ export async function getAdminOrders({
     );
   }
 
+  const safeLimit = Math.min(Math.max(1, limit), 100);
+  const safeOffset = Math.max(0, offset);
+
   return db
     .select({
       order: orders,
@@ -943,8 +953,292 @@ export async function getAdminOrders({
     .leftJoin(users, eq(orders.userId, users.id))
     .where(conditions.length ? and(...conditions) : undefined)
     .orderBy(desc(orders.createdAt))
-    .limit(limit)
-    .offset(offset);
+    .limit(safeLimit)
+    .offset(safeOffset);
+}
+
+export async function getAdminOrdersPage({
+  status,
+  search,
+  limit = 20,
+  offset = 0,
+}: {
+  status?: string;
+  search?: string;
+  limit?: number;
+  offset?: number;
+} = {}) {
+  const safeLimit = Math.min(Math.max(1, limit), 100);
+  const safeOffset = Math.max(0, offset);
+
+  const conditions: any[] = [isNull(orders.deletedAt)];
+  if (status && status !== "all") {
+    if (status === "active") {
+      conditions.push(inArray(orders.status, ["pending", "confirmed", "processing", "shipped"]));
+    } else if (status === "completed") {
+      conditions.push(eq(orders.status, "delivered"));
+    } else if (status === "unverified") {
+      conditions.push(eq(orders.isPaid, false));
+      conditions.push(isNotNull(orders.paymentReceiptUrl));
+    } else {
+      conditions.push(eq(orders.status, status as any));
+    }
+  }
+  if (search) {
+    conditions.push(
+      or(
+        ilike(orders.orderNumber, `%${search}%`),
+        ilike(users.name, `%${search}%`),
+        ilike(users.email, `%${search}%`)
+      )
+    );
+  }
+
+  const whereClause = conditions.length ? and(...conditions) : undefined;
+
+  const [rows, countRows] = await Promise.all([
+    db
+      .select({
+        order: orders,
+        user: { name: users.name, email: users.email },
+      })
+      .from(orders)
+      .leftJoin(users, eq(orders.userId, users.id))
+      .where(whereClause)
+      .orderBy(desc(orders.createdAt))
+      .limit(safeLimit)
+      .offset(safeOffset),
+    db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(orders)
+      .leftJoin(users, eq(orders.userId, users.id))
+      .where(whereClause),
+  ]);
+
+  return {
+    orders: rows,
+    totalCount: countRows[0]?.count ?? 0,
+  };
+}
+
+export async function getAdminNeedsActionStats() {
+  const [
+    pendingOrdersRes,
+    receiptsToVerifyRes,
+    lowStockRes,
+    pendingProRes,
+    pendingReviewsRes,
+    unreadMessagesRes,
+  ] = await Promise.all([
+    db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(orders)
+      .where(and(eq(orders.status, "pending"), isNull(orders.deletedAt))),
+    db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(orders)
+      .where(
+        and(
+          eq(orders.isPaid, false),
+          isNotNull(orders.paymentReceiptUrl),
+          isNull(orders.deletedAt)
+        )
+      ),
+    db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(products)
+      .where(
+        and(
+          eq(products.isActive, true),
+          eq(products.trackStock, true),
+          isNull(products.deletedAt),
+          lte(products.stock, products.lowStockThreshold)
+        )
+      ),
+    db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(membershipRequests)
+      .where(eq(membershipRequests.status, "pending")),
+    db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(reviews)
+      .where(eq(reviews.isApproved, false)),
+    db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(contactMessages)
+      .where(eq(contactMessages.isRead, false)),
+  ]);
+
+  const pendingOrders = pendingOrdersRes[0]?.count ?? 0;
+  const receiptsToVerify = receiptsToVerifyRes[0]?.count ?? 0;
+  const lowStockProducts = lowStockRes[0]?.count ?? 0;
+  const pendingProRequests = pendingProRes[0]?.count ?? 0;
+  const pendingReviews = pendingReviewsRes[0]?.count ?? 0;
+  const unreadMessages = unreadMessagesRes[0]?.count ?? 0;
+
+  return {
+    pendingOrders,
+    receiptsToVerify,
+    lowStockProducts,
+    pendingProRequests,
+    pendingReviews,
+    unreadMessages,
+    total:
+      pendingOrders +
+      receiptsToVerify +
+      lowStockProducts +
+      pendingProRequests +
+      pendingReviews +
+      unreadMessages,
+  };
+}
+
+export async function getActiveProMemberCount(): Promise<number> {
+  const rows = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(users)
+    .where(and(eq(users.isPro, true), eq(users.isActive, true)));
+  return rows[0]?.count ?? 0;
+}
+
+export async function getSalesReportData(days = 7) {
+  const safeDays = [7, 30, 90].includes(days) ? days : 7;
+  const now = new Date();
+  const since = new Date(now);
+  since.setUTCHours(0, 0, 0, 0);
+  since.setUTCDate(since.getUTCDate() - (safeDays - 1));
+
+  const prevSince = new Date(since);
+  prevSince.setUTCDate(prevSince.getUTCDate() - safeDays);
+
+  const [dailyRows, prevSummaryRows, paymentRows, topSellingRows] = await Promise.all([
+    db
+      .select({
+        day: sql<string>`to_char(date_trunc('day', ${orders.createdAt} AT TIME ZONE 'UTC'), 'YYYY-MM-DD')`,
+        revenuePaisa: sql<number>`coalesce(sum(${orders.totalInPaisa}), 0)::int`,
+        ordersCount: sql<number>`count(*)::int`,
+      })
+      .from(orders)
+      .where(
+        and(
+          isNull(orders.deletedAt),
+          ne(orders.status, "cancelled"),
+          gte(orders.createdAt, since)
+        )
+      )
+      .groupBy(sql`date_trunc('day', ${orders.createdAt} AT TIME ZONE 'UTC')`),
+    db
+      .select({
+        revenuePaisa: sql<number>`coalesce(sum(${orders.totalInPaisa}), 0)::int`,
+        ordersCount: sql<number>`count(*)::int`,
+      })
+      .from(orders)
+      .where(
+        and(
+          isNull(orders.deletedAt),
+          ne(orders.status, "cancelled"),
+          gte(orders.createdAt, prevSince),
+          lte(orders.createdAt, since)
+        )
+      ),
+    db
+      .select({
+        method: orders.paymentMethod,
+        count: sql<number>`count(*)::int`,
+        totalPaisa: sql<number>`coalesce(sum(${orders.totalInPaisa}), 0)::int`,
+      })
+      .from(orders)
+      .where(
+        and(
+          isNull(orders.deletedAt),
+          ne(orders.status, "cancelled"),
+          gte(orders.createdAt, since)
+        )
+      )
+      .groupBy(orders.paymentMethod)
+      .orderBy(desc(sql`coalesce(sum(${orders.totalInPaisa}), 0)`)),
+    db
+      .select({
+        id: products.id,
+        name: products.name,
+        totalSales: products.totalSales,
+        priceInPaisa: products.priceInPaisa,
+      })
+      .from(products)
+      .where(and(eq(products.isActive, true), isNull(products.deletedAt)))
+      .orderBy(desc(products.totalSales))
+      .limit(5),
+  ]);
+
+  const dailySeries = zeroFillDailySeries(dailyRows, safeDays, now);
+  const currentRevenuePaisa = dailySeries.reduce((s, d) => s + d.revenuePaisa, 0);
+  const currentOrdersCount = dailySeries.reduce((s, d) => s + d.ordersCount, 0);
+
+  return {
+    days: safeDays,
+    dailySeries,
+    currentPeriod: {
+      revenuePaisa: currentRevenuePaisa,
+      ordersCount: currentOrdersCount,
+    },
+    previousPeriod: {
+      revenuePaisa: Number(prevSummaryRows[0]?.revenuePaisa ?? 0),
+      ordersCount: Number(prevSummaryRows[0]?.ordersCount ?? 0),
+    },
+    paymentBreakdown: paymentRows.map((p) => ({
+      method: p.method,
+      count: Number(p.count ?? 0),
+      totalPaisa: Number(p.totalPaisa ?? 0),
+    })),
+    topSellingProducts: topSellingRows,
+  };
+}
+
+export async function getFinancialSheetData(days = 30) {
+  const safeDays = [7, 30, 90].includes(days) ? days : 30;
+  const since = new Date();
+  since.setUTCHours(0, 0, 0, 0);
+  since.setUTCDate(since.getUTCDate() - (safeDays - 1));
+
+  const [productRows, orderTotals] = await Promise.all([
+    db
+      .select({
+        id: products.id,
+        name: products.name,
+        costPriceInPaisa: products.costPriceInPaisa,
+        priceInPaisa: products.priceInPaisa,
+        stock: products.stock,
+        trackStock: products.trackStock,
+        totalSales: products.totalSales,
+      })
+      .from(products)
+      .where(isNull(products.deletedAt))
+      .orderBy(desc(products.totalSales))
+      .limit(100),
+    db
+      .select({
+        grossSalesPaisa: sql<number>`coalesce(sum(${orders.totalInPaisa}), 0)::int`,
+        deliveryFeesPaisa: sql<number>`coalesce(sum(${orders.shippingFeeInPaisa}), 0)::int`,
+        discountsPaisa: sql<number>`coalesce(sum(${orders.discountInPaisa}), 0)::int`,
+      })
+      .from(orders)
+      .where(
+        and(
+          isNull(orders.deletedAt),
+          ne(orders.status, "cancelled"),
+          gte(orders.createdAt, since)
+        )
+      ),
+  ]);
+
+  return {
+    rows: productRows,
+    summary: {
+      grossSalesPaisa: Number(orderTotals[0]?.grossSalesPaisa ?? 0),
+      deliveryFeesPaisa: Number(orderTotals[0]?.deliveryFeesPaisa ?? 0),
+      discountsPaisa: Number(orderTotals[0]?.discountsPaisa ?? 0),
+    },
+  };
 }
 
 // ─── ANALYTICS ────────────────────────────────────────────────────────────────

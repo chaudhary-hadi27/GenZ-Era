@@ -222,6 +222,8 @@ export const brandSettings = pgTable("brand_settings", {
   heroCtaText: varchar("hero_cta_text", { length: 80 }).default("Shop Now"),
   // Free shipping threshold (0 = disabled). Cost baked into product prices.
   freeShippingThreshold: integer("free_shipping_threshold").notNull().default(2000),
+  // Default delivery fee in Rs. (0 = free delivery)
+  deliveryFee: integer("delivery_fee").notNull().default(0),
   // PWA settings
   pwaEnabled: boolean("pwa_enabled").notNull().default(true),
   pwaInstallDelaySec: smallint("pwa_install_delay_sec").notNull().default(8),
@@ -239,8 +241,8 @@ export const brandSettings = pgTable("brand_settings", {
     .default(sql`'{"text": "Absolutely amazing quality! Delivered within the same day. This is the only place I shop from now.", "author": "Fatima, Karachi", "rating": 5}'::jsonb`),
 
   heroProductConfig: jsonb("hero_product_config")
-    .$type<{ scale: number; x: number; y: number; blur?: number }>()
-    .default(sql`'{"scale": 1, "x": 0, "y": 0, "blur": 0}'::jsonb`),
+    .$type<{ scale: number; x: number; y: number; blur?: number; overlayOpacity?: number }>()
+    .default(sql`'{"scale": 1, "x": 0, "y": 0, "blur": 0, "overlayOpacity": 15}'::jsonb`),
 
 
   // Manual Payment Credentials (JazzCash, EasyPaisa, SadaPay, etc.)
@@ -322,7 +324,19 @@ export const brandSettings = pgTable("brand_settings", {
   bodyTextColor: varchar("body_text_color", { length: 7 }).notNull().default("#020617"),
   cardBgColor: varchar("card_bg_color", { length: 7 }).notNull().default("#ffffff"),
   cardTextColor: varchar("card_text_color", { length: 7 }).notNull().default("#020617"),
+  supportEmail: varchar("support_email", { length: 255 }),
   membershipFee: integer("membership_fee").notNull().default(999),
+  membershipPricing: jsonb("membership_pricing")
+    .notNull()
+    .$type<Array<{ months: number; label: string; price: number; badge?: string }>>()
+    .default(
+      sql`'[
+        {"months": 1, "label": "1 Month", "price": 999, "badge": ""},
+        {"months": 3, "label": "3 Months", "price": 2499, "badge": "Popular"},
+        {"months": 6, "label": "6 Months", "price": 4499, "badge": "Save 25%"},
+        {"months": 12, "label": "1 Year", "price": 7999, "badge": "Best Value"}
+      ]'::jsonb`
+    ),
   updatedAt: timestamp("updated_at")
     .notNull()
     .defaultNow()
@@ -376,16 +390,17 @@ export const products = pgTable(
     costPriceInPaisa: integer("cost_price_in_paisa"), // private, for margin
 
     stock: integer("stock").notNull().default(0),
+    trackStock: boolean("track_stock").notNull().default(true),
     lowStockThreshold: smallint("low_stock_threshold").notNull().default(10),
     sku: varchar("sku", { length: 100 }),
     weightGrams: smallint("weight_grams"), // for shipping calc
 
     // Images stored as JSONB array — avoids a product_images join table
-    // [{url, publicId, alt, isCover}]
+    // [{url, publicId, alt, isCover, color?}]
     images: jsonb("images")
       .notNull()
       .$type<
-        Array<{ url: string; publicId: string; alt: string; isCover: boolean }>
+        Array<{ url: string; publicId: string; alt: string; isCover: boolean; color?: string }>
       >()
       .default(sql`'[]'::jsonb`),
 
@@ -574,6 +589,7 @@ export const orders = pgTable(
 
     // All amounts in paisa
     subtotalInPaisa: integer("subtotal_in_paisa").notNull(),
+    shippingFeeInPaisa: integer("shipping_fee_in_paisa").notNull().default(0),
     discountInPaisa: integer("discount_in_paisa").notNull().default(0),
     totalInPaisa: integer("total_in_paisa").notNull(),
 

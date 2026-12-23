@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ProductFormClient } from "./ProductFormClient";
 import type { Category, products } from "@/lib/db/schema";
 import { useRouter } from "next/navigation";
+import { Loader2, Trash2 } from "lucide-react";
 
 type Product = typeof products.$inferSelect;
 
@@ -47,9 +48,10 @@ export function ProductActionsClient({
       <button
         onClick={handleDelete}
         disabled={isDeleting}
-        className="text-xs px-2 py-1 rounded-lg border border-red-100 bg-red-50 text-red-500 hover:bg-red-100 transition-colors disabled:opacity-50"
+        aria-label="Delete product"
+        className="w-8 h-8 rounded-lg border border-red-100 bg-red-50 text-red-500 hover:bg-red-100 flex items-center justify-center transition-colors disabled:opacity-50"
       >
-        {isDeleting ? "..." : "🗑️"}
+        {isDeleting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
       </button>
     </div>
   );

@@ -5,6 +5,7 @@ import { useState } from "react";
 
 
 import { useRouter } from "next/navigation";
+import { Trash2 } from "lucide-react";
 import { BlogFormClient } from "./BlogFormClient";
 
 interface Props {
@@ -37,9 +38,10 @@ export function BlogActionsClient({ post }: Props) {
       <button 
         onClick={handleDelete} 
         disabled={isDeleting}
+        aria-label="Delete post"
         className="w-8 h-8 rounded-lg bg-red-50 text-red-600 hover:bg-red-100 flex items-center justify-center transition-colors shadow-sm"
       >
-        🗑️
+        <Trash2 className="w-3.5 h-3.5" />
       </button>
     </div>
   );

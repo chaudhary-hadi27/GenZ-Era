@@ -8,7 +8,22 @@ export interface ProductImageItem {
   publicId: string;
   alt: string;
   isCover: boolean;
+  color?: string;
 }
+
+const PRESET_COLORS = [
+  "",
+  "Black",
+  "White",
+  "Red",
+  "Blue",
+  "Green",
+  "Navy",
+  "Grey",
+  "Brown",
+  "Pink",
+  "Beige",
+];
 
 interface ProductImagesSectionProps {
   images: ProductImageItem[];
@@ -35,10 +50,21 @@ export function ProductImagesSection({ images, onChange }: ProductImagesSectionP
     );
   }
 
+  function setImageColor(index: number, color: string) {
+    onChange((prev) =>
+      prev.map((img, idx) => (idx === index ? { ...img, color: color || undefined } : img))
+    );
+  }
+
   return (
     <div className="col-span-2 space-y-3 p-4 bg-surface rounded-xl border border-border">
-      <div className="flex justify-between items-center">
-        <h3 className="font-bold text-sm text-brand">Product Images</h3>
+      <div className="flex justify-between items-center gap-2 flex-wrap">
+        <div>
+          <h3 className="font-bold text-sm text-brand">Product Images</h3>
+          <p className="text-[11px] text-muted">
+            Optionally tag each image with a color (or leave blank).
+          </p>
+        </div>
         <input
           type="file"
           accept="image/jpeg,image/png,image/webp,image/gif"
@@ -75,45 +101,60 @@ export function ProductImagesSection({ images, onChange }: ProductImagesSectionP
         />
         <label
           htmlFor="product-image-upload"
-          className="text-xs px-3 py-1.5 rounded-lg border border-border bg-background hover:bg-surface transition-colors cursor-pointer"
+          className="text-xs px-3 py-1.5 rounded-lg border border-border bg-background hover:bg-glass transition-colors cursor-pointer font-semibold"
         >
-          🖼️ Upload Image
+          Upload Image
         </label>
       </div>
 
       {images.length > 0 ? (
-        <div className="grid grid-cols-4 gap-3 mt-2">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-2">
           {images.map((img, idx) => (
-            <div
-              key={idx}
-              className={`relative group aspect-square rounded-xl overflow-hidden border-2 ${
-                img.isCover ? "border-accent" : "border-transparent"
-              }`}
-            >
-              <Image src={img.url} alt="Product Image" fill className="object-cover" />
-              <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-center items-center gap-2">
-                {!img.isCover && (
+            <div key={idx} className="space-y-1.5">
+              <div
+                className={`relative group aspect-square rounded-xl overflow-hidden border-2 ${
+                  img.isCover ? "border-accent" : "border-border"
+                }`}
+              >
+                <Image src={img.url} alt="Product Image" fill className="object-cover" />
+                <div className="absolute inset-0 bg-black/45 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col justify-center items-center gap-2">
+                  {!img.isCover && (
+                    <button
+                      type="button"
+                      onClick={() => setCoverImage(idx)}
+                      className="text-[10px] bg-surface text-main px-2 py-1 rounded font-semibold"
+                    >
+                      Make Cover
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={() => setCoverImage(idx)}
-                    className="text-[10px] bg-surface text-main px-2 py-1 rounded"
+                    onClick={() => removeImage(idx)}
+                    className="text-[10px] bg-danger text-white px-2 py-1 rounded font-semibold"
                   >
-                    Make Cover
+                    Remove
                   </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => removeImage(idx)}
-                  className="text-[10px] bg-danger text-white px-2 py-1 rounded"
-                >
-                  Remove
-                </button>
-              </div>
-              {img.isCover && (
-                <div className="absolute top-1 left-1 bg-accent text-white text-[10px] px-1.5 rounded">
-                  Cover
                 </div>
-              )}
+                {img.isCover && (
+                  <div className="absolute top-1 left-1 bg-accent text-white text-[10px] px-1.5 rounded font-bold">
+                    Cover
+                  </div>
+                )}
+              </div>
+
+              <select
+                value={img.color ?? ""}
+                onChange={(e) => setImageColor(idx, e.target.value)}
+                aria-label="Image color tag"
+                className="select text-[11px] py-1 px-2 w-full"
+              >
+                <option value="">No color</option>
+                {PRESET_COLORS.filter(Boolean).map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
             </div>
           ))}
         </div>

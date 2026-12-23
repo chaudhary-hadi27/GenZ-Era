@@ -8,12 +8,11 @@ import { formatPrice } from "@/lib/utils";
 import type { CartItem } from "@/store/cartStore";
 import type { PricingProduct } from "@/lib/pricing";
 
-const FREE_SHIPPING_THRESHOLD = 200000; // Rs. 2000
-
 interface CartItemsSectionProps {
   items: CartItem[];
   subtotal: number;
   total: number;
+  freeShippingThresholdPaisa: number;
   recommendations: PricingProduct[];
   onUpdateQuantity: (
     productId: string,
@@ -28,6 +27,7 @@ export function CartItemsSection({
   items,
   subtotal,
   total,
+  freeShippingThresholdPaisa,
   recommendations,
   onUpdateQuantity,
   onRemoveItem,
@@ -122,30 +122,31 @@ export function CartItemsSection({
         ))}
       </div>
 
-      {subtotal < FREE_SHIPPING_THRESHOLD ? (
-        <div className="bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 rounded-2xl p-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
-            <div className="flex items-center gap-2">
-              <span className="text-xl">🚚</span>
-              <span className="text-sm font-bold text-amber-900">
-                Add {formatPrice(FREE_SHIPPING_THRESHOLD - subtotal)} more for{" "}
-                <span className="text-amber-600">FREE Shipping</span>
-              </span>
+      {freeShippingThresholdPaisa > 0 &&
+        (subtotal < freeShippingThresholdPaisa ? (
+          <div className="bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 rounded-2xl p-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+              <div className="flex items-center gap-2">
+                <span className="text-xl">🚚</span>
+                <span className="text-sm font-bold text-amber-900">
+                  Add {formatPrice(freeShippingThresholdPaisa - subtotal)} more for{" "}
+                  <span className="text-amber-600">FREE Shipping</span>
+                </span>
+              </div>
+            </div>
+            <div className="w-full bg-surface rounded-full h-2.5 overflow-hidden border border-amber-200/50 relative shadow-inner">
+              <div
+                className="absolute top-0 bottom-0 left-0 bg-gradient-to-r from-amber-400 to-orange-500 transition-all duration-700 ease-in-out"
+                style={{ width: `${Math.min(100, (subtotal / freeShippingThresholdPaisa) * 100)}%` }}
+              />
             </div>
           </div>
-          <div className="w-full bg-surface rounded-full h-2.5 overflow-hidden border border-amber-200/50 relative shadow-inner">
-            <div
-              className="absolute top-0 bottom-0 left-0 bg-gradient-to-r from-amber-400 to-orange-500 transition-all duration-700 ease-in-out"
-              style={{ width: `${Math.min(100, (subtotal / FREE_SHIPPING_THRESHOLD) * 100)}%` }}
-            />
+        ) : (
+          <div className="bg-green-50 border border-green-200 rounded-2xl p-4 flex items-center justify-center gap-2">
+            <span className="text-xl">🎉</span>
+            <span className="text-sm font-bold text-green-700">You unlocked FREE delivery!</span>
           </div>
-        </div>
-      ) : (
-        <div className="bg-green-50 border border-green-200 rounded-2xl p-4 flex items-center justify-center gap-2">
-          <span className="text-xl">🎉</span>
-          <span className="text-sm font-bold text-green-700">You unlocked FREE delivery!</span>
-        </div>
-      )}
+        ))}
 
       <div className="lg:hidden mt-6">
         <Button
