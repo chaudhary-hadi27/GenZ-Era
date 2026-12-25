@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Maximize2 } from "lucide-react";
 import { DetailDrawer } from "@/components/admin/ui/DetailDrawer";
 import { StatusBadge } from "@/components/admin/ui/StatusBadge";
+import { OrderPaymentToggle } from "@/components/admin/OrderPaymentToggle";
 import { formatDate, formatPrice } from "@/lib/utils";
 
 interface OrderDetailDrawerProps {
@@ -78,10 +79,7 @@ export function OrderDetailDrawerButton({ order }: OrderDetailDrawerProps) {
           </div>
           <div className="flex items-center gap-2">
             <StatusBadge status={order.status} />
-            <StatusBadge
-              status={order.isPaid ? "approved" : "pending"}
-              label={order.isPaid ? "Paid" : "Unpaid"}
-            />
+            <OrderPaymentToggle orderId={order.id} initialPaid={order.isPaid} />
           </div>
         </div>
 

@@ -19,8 +19,8 @@ export function OrderDeleteButton({ orderId }: { orderId: string }) {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to delete");
       router.refresh();
-    } catch (e: any) {
-      alert(e.message || "Error deleting order");
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Error deleting order");
       setDeleting(false);
     }
   }

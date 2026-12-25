@@ -10,7 +10,7 @@ export const ProductSchema = z.object({
   compareAtPriceRs: z.number().positive().optional(),
   costPriceRs: z.number().positive().optional(),
   stock: z.number().int().min(0).default(0),
-  trackStock: z.boolean().default(true),
+  trackStock: z.boolean().default(false),
   sku: z.string().max(100).optional(),
   images: z
     .array(
@@ -20,6 +20,11 @@ export const ProductSchema = z.object({
         alt: z.string(),
         isCover: z.boolean(),
         color: z.string().max(40).optional(),
+        colors: z.array(z.string().max(40)).optional(),
+        fit: z.enum(["contain", "cover"]).optional(),
+        aspect: z.enum(["square", "portrait", "landscape"]).optional(),
+        position: z.enum(["center", "top", "bottom"]).optional(),
+        scale: z.number().min(50).max(160).optional(),
       })
     )
     .default([]),

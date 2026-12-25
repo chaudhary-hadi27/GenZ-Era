@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { SlidersHorizontal } from "lucide-react";
 import type { Category } from "@/lib/db/schema";
 import { Select } from "@/components/ui/Input";
 import { Modal } from "@/components/ui/Modal";
@@ -16,7 +17,12 @@ export function ProductFilters({ categories, currentSearch }: Props) {
   const router = useRouter();
   const [isModalOpen, setIsModalOpen] = useState(false);
 
-  const hasFilters = currentSearch.categoryId || currentSearch.minPrice || currentSearch.maxPrice || currentSearch.sortBy !== "createdAt";
+  const hasFilters = Boolean(
+    currentSearch.categoryId ||
+      currentSearch.minPrice ||
+      currentSearch.maxPrice ||
+      (currentSearch.sortBy && currentSearch.sortBy !== "createdAt")
+  );
 
   function update(updates: Record<string, string | undefined>) {
     const params = new URLSearchParams();
@@ -55,77 +61,23 @@ export function ProductFilters({ categories, currentSearch }: Props) {
     { label: "15K+", min: "15000", max: "" },
   ];
 
-  // Desktop Filter Bar
-  const DesktopFilters = () => (
-    <div className="hidden lg:flex items-center gap-4 py-4 border-b border-border mb-6">
-      <div className="w-48">
-        <Select
-          label="Category"
-          options={categoryOptions}
-          value={currentSearch.categoryId ?? ""}
-          onChange={(e) => update({ categoryId: e.target.value })}
-          className="!min-height-[40px] py-1.5"
-        />
-      </div>
-
-      <div className="w-48">
-        <Select
-          label="Sort By"
-          options={sortOptions}
-          value={currentSearch.sortBy ?? "createdAt"}
-          onChange={(e) => update({ sortBy: e.target.value })}
-          className="!min-height-[40px] py-1.5"
-        />
-      </div>
-
-      <div className="flex-1 flex items-end gap-2">
-        <div className="flex-1 max-w-[300px]">
-          <label className="label">Price Range (Rs.)</label>
-          <div className="flex gap-2">
-            <input
-              type="number"
-              placeholder="Min"
-              defaultValue={currentSearch.minPrice}
-              onBlur={(e) => update({ minPrice: e.target.value })}
-              className="input !min-height-[40px] py-1.5 text-sm"
-            />
-            <input
-              type="number"
-              placeholder="Max"
-              defaultValue={currentSearch.maxPrice}
-              onBlur={(e) => update({ maxPrice: e.target.value })}
-              className="input !min-height-[40px] py-1.5 text-sm"
-            />
-          </div>
-        </div>
-        
-        {hasFilters && (
-          <button
-            onClick={clearAll}
-            className="btn-ghost text-xs font-bold text-accent h-[40px] px-3"
-          >
-            Clear All
-          </button>
-        )}
-      </div>
-    </div>
-  );
-
   return (
     <>
       {/* Mobile Toggle */}
       <div className="lg:hidden flex items-center justify-between py-3 border-b border-border mb-4 sticky top-[var(--header-h)] bg-surface z-20">
         <button
+          type="button"
           onClick={() => setIsModalOpen(true)}
           className="flex items-center gap-2 px-4 py-2 bg-surface border border-border rounded-xl shadow-sm text-sm font-bold text-brand"
         >
-          <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+          <SlidersHorizontal className="w-4 h-4" />
           Filters {hasFilters && <span className="w-2 h-2 bg-accent rounded-full" />}
         </button>
 
         <div className="flex gap-2 mr-2">
           {hasFilters && (
             <button
+              type="button"
               onClick={clearAll}
               className="text-xs font-bold text-accent px-2 py-1"
             >
@@ -135,7 +87,60 @@ export function ProductFilters({ categories, currentSearch }: Props) {
         </div>
       </div>
 
-      <DesktopFilters />
+      {/* Desktop Filter Bar */}
+      <div className="hidden lg:flex items-center gap-4 py-4 border-b border-border mb-6">
+        <div className="w-48">
+          <Select
+            label="Category"
+            options={categoryOptions}
+            value={currentSearch.categoryId ?? ""}
+            onChange={(e) => update({ categoryId: e.target.value })}
+            className="!min-height-[40px] py-1.5"
+          />
+        </div>
+
+        <div className="w-48">
+          <Select
+            label="Sort By"
+            options={sortOptions}
+            value={currentSearch.sortBy ?? "createdAt"}
+            onChange={(e) => update({ sortBy: e.target.value })}
+            className="!min-height-[40px] py-1.5"
+          />
+        </div>
+
+        <div className="flex-1 flex items-end gap-2">
+          <div className="flex-1 max-w-[300px]">
+            <label className="label">Price Range (Rs.)</label>
+            <div className="flex gap-2">
+              <input
+                type="number"
+                placeholder="Min"
+                defaultValue={currentSearch.minPrice}
+                onBlur={(e) => update({ minPrice: e.target.value })}
+                className="input !min-height-[40px] py-1.5 text-sm"
+              />
+              <input
+                type="number"
+                placeholder="Max"
+                defaultValue={currentSearch.maxPrice}
+                onBlur={(e) => update({ maxPrice: e.target.value })}
+                className="input !min-height-[40px] py-1.5 text-sm"
+              />
+            </div>
+          </div>
+
+          {hasFilters && (
+            <button
+              type="button"
+              onClick={clearAll}
+              className="btn-ghost text-xs font-bold text-accent h-[40px] px-3"
+            >
+              Clear All
+            </button>
+          )}
+        </div>
+      </div>
 
       {/* Mobile Modal */}
       <Modal

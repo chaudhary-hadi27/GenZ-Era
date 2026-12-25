@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
+import { revalidatePath } from "next/cache";
 import { authOptions } from "@/lib/auth";
 import { getAllBlogPosts, getPublishedBlogPosts, upsertBlogPost } from "@/lib/db/queries";
+import { slugify } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -14,9 +16,8 @@ export async function GET(req: NextRequest) {
     const id = searchParams.get("id");
 
     if (isAdmin && typeof id === "string" && !id) {
-       // admin getting all posts
-       const posts = await getAllBlogPosts();
-       return NextResponse.json({ posts });
+      const posts = await getAllBlogPosts();
+      return NextResponse.json({ posts });
     }
 
     const limit = parseInt(searchParams.get("limit") || "10", 10);
@@ -39,10 +40,37 @@ export async function POST(req: NextRequest) {
 
   try {
     const body = await req.json();
-    const result = await upsertBlogPost(body);
+    const title = String(body.title ?? "").trim();
+    if (!title) {
+      return NextResponse.json({ error: "Title is required" }, { status: 400 });
+    }
+
+    const rawSlug = String(body.slug ?? "").trim();
+    const slug = slugify(rawSlug || title) || `post-${Date.now()}`;
+    const isPublished = Boolean(body.isPublished);
+    const publishedAt = isPublished
+      ? body.publishedAt
+        ? new Date(body.publishedAt)
+        : new Date()
+      : null;
+
+    const result = await upsertBlogPost({
+      title,
+      slug,
+      excerpt: body.excerpt ? String(body.excerpt).trim() : null,
+      content: String(body.content ?? ""),
+      coverImageUrl: body.coverImageUrl ? String(body.coverImageUrl).trim() : null,
+      authorName: String(body.authorName ?? "").trim() || "Store Editorial",
+      isPublished,
+      publishedAt,
+    });
+
+    revalidatePath("/blog");
+    revalidatePath(`/blog/${slug}`);
+    revalidatePath("/admin/blog");
     return NextResponse.json({ post: result[0] });
   } catch (error) {
-    console.error(error);
+    console.error("[Blog POST]", error);
     return NextResponse.json({ error: "Failed to create blog post" }, { status: 500 });
   }
 }

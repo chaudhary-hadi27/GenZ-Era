@@ -97,9 +97,9 @@ export default async function MembershipPage() {
               <ul className="space-y-5">
                 {[
                   { t: "Free Delivery Forever", d: "Zero delivery fees on all future orders", i: "🚚" },
+                  { t: "VIP Pro-Only Deals", d: "Exclusive member discounts up to 50% OFF", i: "👑" },
+                  { t: "Pro Coins Cashback", d: "Earn 4 Coins per Rs. 100 spent (1 Coin = Rs. 0.50, up to 20% off next order)", i: "🪙" },
                   { t: "Priority Fulfillment", d: "Orders jump to the front of the queue", i: "⚡" },
-                  { t: "2x Coin Multiplier", d: "Earn double rewards on every purchase", i: "🪙" },
-                  { t: "Inner Circle Deals", d: "Access to private sales & early drops", i: "🎟️" },
                 ].map((f, i) => (
                   <li key={i} className="flex gap-4">
                     <span className="text-xl shrink-0 leading-none">{f.i}</span>

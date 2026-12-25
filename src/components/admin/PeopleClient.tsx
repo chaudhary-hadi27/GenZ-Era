@@ -4,19 +4,18 @@ import { useState } from "react";
 import Image from "next/image";
 import {
   AlertTriangle,
-  Banknote,
   Check,
   CheckCircle2,
   Clock,
   Coins,
   Crown,
-  Lightbulb,
   Mail,
   Search,
   Users,
   X,
   type LucideIcon,
 } from "lucide-react";
+import { Modal } from "@/components/ui/Modal";
 
 interface User {
   id: string;
@@ -51,7 +50,7 @@ interface DurationPricing {
   badge?: string;
 }
 
-type Tab = "all" | "pending" | "approved" | "warned" | "pricing";
+type Tab = "all" | "pending" | "approved" | "warned";
 
 // ── Helpers ──
 function getDaysLeft(expiresAt: string | Date | null): number | null {
@@ -69,18 +68,9 @@ function ExpiryBadge({ expiresAt }: { expiresAt: string | Date | null }) {
   return <span className="inline-flex items-center gap-1 text-[10px] font-bold text-green-600 bg-green-50 border border-green-200 px-2 py-0.5 rounded-full"><CheckCircle2 className="w-3 h-3" /> {days}d left</span>;
 }
 
-// ── Default pricing ──
-const DEFAULT_PRICING: DurationPricing[] = [
-  { months: 1, label: "1 Month", price: 999, badge: "" },
-  { months: 3, label: "3 Months", price: 2499, badge: "Popular" },
-  { months: 6, label: "6 Months", price: 4499, badge: "Save 25%" },
-  { months: 12, label: "1 Year", price: 7999, badge: "Best Value" },
-];
-
 export function PeopleClient({
   initialUsers,
   initialRequests,
-  initialPricing = DEFAULT_PRICING,
 }: {
   initialUsers: User[];
   initialRequests: MembershipRequest[];
@@ -93,14 +83,14 @@ export function PeopleClient({
   const [requests, setRequests] = useState<MembershipRequest[]>(initialRequests);
   const [processingReq, setProcessingReq] = useState<string | null>(null);
   const [warnedUsers, setWarnedUsers] = useState<Set<string>>(new Set());
-  const [pricing, setPricing] = useState<DurationPricing[]>(initialPricing);
-  const [savingPricing, setSavingPricing] = useState(false);
-  const [pricingSaved, setPricingSaved] = useState(false);
-  const [pricingError, setPricingError] = useState<string | null>(null);
+  const [grantTarget, setGrantTarget] = useState<User | null>(null);
+  const [grantMode, setGrantMode] = useState<"grant" | "extend">("grant");
+  const [grantDays, setGrantDays] = useState<number>(30);
+  const [grantCustomDays, setGrantCustomDays] = useState<string>("");
+  const [grantCustomDate, setGrantCustomDate] = useState<string>("");
 
   // ── Filtering ──
   const pendingRequests = requests.filter((r) => r.status === "pending");
-  const approvedRequests = requests.filter((r) => r.status === "approved");
   const pendingUserIds = new Set(pendingRequests.map((r) => r.userId));
   const proUsers = users.filter((u) => u.isPro);
 
@@ -126,16 +116,86 @@ export function PeopleClient({
 
   // ── User actions ──
   async function togglePro(userId: string, current: boolean) {
-    if (!confirm(`${current ? "Revoke" : "Grant"} PRO status?`)) return;
-    setLoadingId(userId);
+    if (current) {
+      if (!confirm("Revoke PRO status for this user?")) return;
+      setLoadingId(userId);
+      try {
+        const res = await fetch("/api/users", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ userId, action: "togglePro", value: false }),
+        });
+        if (res.ok) {
+          setUsers((prev) =>
+            prev.map((u) =>
+              u.id === userId ? { ...u, isPro: false, proExpiresAt: null } : u
+            )
+          );
+        }
+      } finally {
+        setLoadingId(null);
+      }
+      return;
+    }
+
+    const targetUser = users.find((u) => u.id === userId) || null;
+    setGrantMode("grant");
+    setGrantDays(30);
+    setGrantCustomDays("");
+    setGrantCustomDate("");
+    setGrantTarget(targetUser);
+  }
+
+  function openExtendPro(user: User) {
+    setGrantMode("extend");
+    setGrantDays(30);
+    setGrantCustomDays("");
+    setGrantCustomDate("");
+    setGrantTarget(user);
+  }
+
+  async function confirmGrantPro() {
+    if (!grantTarget) return;
+    setLoadingId(grantTarget.id);
     try {
+      const customDaysNum = Number(grantCustomDays);
+      const effectiveDays =
+        grantCustomDays.trim() && Number.isFinite(customDaysNum) && customDaysNum > 0
+          ? Math.round(customDaysNum)
+          : grantDays;
+
       const res = await fetch("/api/users", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId, action: "togglePro", value: !current }),
+        body: JSON.stringify({
+          userId: grantTarget.id,
+          action: grantMode === "extend" ? "extendPro" : "togglePro",
+          value: true,
+          extraDays: grantCustomDate ? undefined : effectiveDays,
+          expiresAt: grantCustomDate ? new Date(`${grantCustomDate}T23:59:59`).toISOString() : undefined,
+        }),
       });
-      if (res.ok) setUsers((prev) => prev.map((u) => u.id === userId ? { ...u, isPro: !current, proExpiresAt: !current ? null : u.proExpiresAt } : u));
-    } finally { setLoadingId(null); }
+      if (res.ok) {
+        const data = (await res.json()) as {
+          user?: { isPro: boolean; proGrantedAt: string | null; proExpiresAt: string | null };
+        };
+        setUsers((prev) =>
+          prev.map((u) =>
+            u.id === grantTarget.id
+              ? {
+                  ...u,
+                  isPro: true,
+                  proGrantedAt: data.user?.proGrantedAt ?? u.proGrantedAt ?? new Date().toISOString(),
+                  proExpiresAt: data.user?.proExpiresAt ?? null,
+                }
+              : u
+          )
+        );
+        setGrantTarget(null);
+      }
+    } finally {
+      setLoadingId(null);
+    }
   }
 
   async function toggleActive(userId: string, current: boolean) {
@@ -193,37 +253,11 @@ export function PeopleClient({
     } finally { setProcessingReq(null); }
   }
 
-  // ── Pricing save ──
-  async function savePricing() {
-    setSavingPricing(true);
-    setPricingError(null);
-    setPricingSaved(false);
-    try {
-      const res = await fetch("/api/settings/membership-pricing", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pricing }),
-      });
-      if (!res.ok) {
-        const err = (await res.json().catch(() => ({}))) as { error?: string };
-        setPricingError(err.error || "Failed to save membership pricing");
-        return;
-      }
-      setPricingSaved(true);
-      setTimeout(() => setPricingSaved(false), 3000);
-    } catch {
-      setPricingError("Network error while saving membership pricing");
-    } finally {
-      setSavingPricing(false);
-    }
-  }
-
   const tabs: { key: Tab; label: string; icon: LucideIcon; count?: number }[] = [
     { key: "all", label: "All Users", icon: Users, count: users.length },
     { key: "pending", label: "Pending Requests", icon: Clock, count: pendingRequests.length },
     { key: "approved", label: "Pro Members", icon: Crown, count: proUsers.length },
     { key: "warned", label: "Expiring Soon", icon: AlertTriangle, count: expiringUserIds.size + warnedUsers.size },
-    { key: "pricing", label: "Pricing", icon: Banknote },
   ];
 
   return (
@@ -253,14 +287,16 @@ export function PeopleClient({
       </div>
 
       {/* Search */}
-      {tab !== "pricing" && (
-        <div className="relative w-full max-w-sm">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
-          <input type="text" placeholder="Search by name or email…" value={search} onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 rounded-lg border border-border bg-glass focus:border-accent outline-none text-sm"
-          />
-        </div>
-      )}
+      <div className="relative w-full max-w-sm">
+        <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+        <input
+          type="text"
+          placeholder="Search by name or email…"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="w-full pl-9 pr-4 py-2 rounded-lg border border-border bg-glass focus:border-accent outline-none text-sm"
+        />
+      </div>
 
       {/* ── PENDING REQUESTS ── */}
       {tab === "pending" && (
@@ -277,63 +313,6 @@ export function PeopleClient({
         </div>
       )}
 
-      {/* ── PRICING TAB ── */}
-      {tab === "pricing" && (
-        <div className="card p-5 md:p-6 space-y-5">
-          <div className="flex items-center justify-between flex-wrap gap-4">
-            <div>
-              <h3 className="text-sm font-bold text-brand flex items-center gap-1.5"><Banknote className="w-4 h-4 text-accent" /> Membership Pricing</h3>
-              <p className="text-xs text-muted mt-1">Set prices for each duration. These appear on the /membership page.</p>
-            </div>
-            <button onClick={savePricing} disabled={savingPricing}
-              className={`px-5 py-2 rounded-xl text-sm font-bold transition-all inline-flex items-center gap-1.5 ${pricingSaved ? "bg-success text-white" : "bg-brand text-on-brand hover:opacity-90"} disabled:opacity-50`}
-            >
-              {pricingSaved ? <><Check className="w-4 h-4" /> Saved!</> : savingPricing ? "Saving…" : "Save Pricing"}
-            </button>
-          </div>
-
-          {pricingError && (
-            <div className="p-3 rounded-xl bg-danger/10 border border-danger/20 text-xs font-semibold text-danger flex items-center gap-2">
-              <AlertTriangle className="w-4 h-4 shrink-0" />
-              <span>{pricingError}</span>
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {pricing.map((opt, i) => (
-              <div key={opt.months} className="bg-glass border border-border/40 rounded-2xl p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-black text-brand">{opt.label}</span>
-                  <span className="text-[10px] text-muted font-mono">{opt.months} month{opt.months > 1 ? "s" : ""}</span>
-                </div>
-                <div>
-                  <label className="text-[10px] font-bold text-muted uppercase tracking-wider block mb-1">Price (Rs.)</label>
-                  <input
-                    type="number" min={1} value={opt.price}
-                    onChange={(e) => setPricing((prev) => prev.map((p, idx) => idx === i ? { ...p, price: Number(e.target.value) } : p))}
-                    className="w-full px-3 py-2 rounded-xl border border-border bg-surface text-sm font-bold text-brand focus:border-accent outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="text-[10px] font-bold text-muted uppercase tracking-wider block mb-1">Badge (optional)</label>
-                  <input
-                    type="text" value={opt.badge ?? ""} placeholder="e.g. Popular, Save 25%"
-                    onChange={(e) => setPricing((prev) => prev.map((p, idx) => idx === i ? { ...p, badge: e.target.value } : p))}
-                    className="w-full px-3 py-2 rounded-xl border border-border bg-surface text-sm text-brand focus:border-accent outline-none"
-                  />
-                </div>
-                <div className="text-[10px] text-muted">Per month: Rs. {Math.round(opt.price / opt.months).toLocaleString()}</div>
-              </div>
-            ))}
-          </div>
-
-          <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 text-xs text-blue-700 font-medium flex items-center gap-2">
-            <Lightbulb className="w-4 h-4 shrink-0" />
-            <span>Custom duration pricing on /membership is auto-calculated based on the <strong>1 Month</strong> price × number of months.</span>
-          </div>
-        </div>
-      )}
-
       {/* ── USERS TABLE (all / approved / warned) ── */}
       {(tab === "all" || tab === "approved" || tab === "warned") && (
         <div className="card p-0 overflow-hidden border border-border shadow-sm">
@@ -344,9 +323,9 @@ export function PeopleClient({
                   <th>User</th>
                   <th>Status</th>
                   <th>Membership</th>
-                  <th>Expiry</th>
+                  <th>Pro Start Date</th>
+                  <th>Pro End Date</th>
                   <th>Coins</th>
-                  <th>Joined</th>
                   <th className="text-right">Actions</th>
                 </tr>
               </thead>
@@ -384,20 +363,27 @@ export function PeopleClient({
                           : <span className="text-xs text-muted">Standard</span>}
                       </td>
                       <td>
+                        {user.isPro && user.proGrantedAt ? (
+                          <span className="text-xs font-medium text-text whitespace-nowrap">
+                            {new Date(user.proGrantedAt).toLocaleDateString()}
+                          </span>
+                        ) : (
+                          <span className="text-xs text-muted">—</span>
+                        )}
+                      </td>
+                      <td>
                         {user.isPro ? (
                           <div className="space-y-1">
                             <ExpiryBadge expiresAt={user.proExpiresAt} />
                             {user.proExpiresAt && (
-                              <div className="text-[10px] text-muted">{new Date(user.proExpiresAt).toLocaleDateString()}</div>
-                            )}
-                            {user.proGrantedAt && (
-                              <div className="text-[10px] text-muted/60">Since {new Date(user.proGrantedAt).toLocaleDateString()}</div>
+                              <div className="text-xs font-medium text-text whitespace-nowrap">
+                                {new Date(user.proExpiresAt).toLocaleDateString()}
+                              </div>
                             )}
                           </div>
                         ) : <span className="text-xs text-muted">—</span>}
                       </td>
                       <td><span className="inline-flex items-center gap-1 text-sm font-bold text-amber-600"><Coins className="w-3.5 h-3.5" /> {user.coins ?? 0}</span></td>
-                      <td className="text-xs text-muted whitespace-nowrap">{user.createdAt ? new Date(user.createdAt).toLocaleDateString() : "N/A"}</td>
                       <td className="text-right">
                         <div className="flex items-center justify-end gap-1.5 flex-wrap">
                           {user.isPro && (isExpiring || isExpired || isWarnedManually) && (
@@ -412,6 +398,16 @@ export function PeopleClient({
                               className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[10px] font-bold bg-surface text-muted hover:text-amber-600 border border-border rounded-lg transition-colors disabled:opacity-50"
                             >
                               <Mail className="w-3 h-3" /> Remind
+                            </button>
+                          )}
+                          {user.isPro && (
+                            <button
+                              type="button"
+                              onClick={() => openExtendPro(user)}
+                              disabled={loadingId === user.id}
+                              className="px-2.5 py-1.5 text-[10px] font-bold bg-accent/10 border border-accent/30 text-accent hover:bg-accent/20 rounded-lg transition-colors disabled:opacity-50"
+                            >
+                              + Days
                             </button>
                           )}
                           <button onClick={() => togglePro(user.id, user.isPro ?? false)} disabled={loadingId === user.id}
@@ -435,15 +431,107 @@ export function PeopleClient({
         </div>
       )}
 
-      {/* Approved requests list under Pro tab */}
-      {tab === "approved" && approvedRequests.length > 0 && (
-        <div className="space-y-3 mt-4">
-          <h3 className="font-bold text-sm text-brand flex items-center gap-1.5"><CheckCircle2 className="w-4 h-4 text-success" /> Approved Requests History</h3>
-          {approvedRequests.map((req) => (
-            <RequestCard key={req.id} req={req} processingReq={processingReq} onAction={handleReqAction} readOnly />
-          ))}
+      {/* Grant / Extend Pro Duration Modal */}
+      <Modal
+        isOpen={Boolean(grantTarget)}
+        onClose={() => setGrantTarget(null)}
+        title={`${grantMode === "extend" ? "Extend Pro Days" : "Grant Pro Membership"} — ${grantTarget?.name || grantTarget?.email || "User"}`}
+        size="sm"
+      >
+        <div className="space-y-4">
+          <p className="text-xs text-muted">
+            {grantMode === "extend"
+              ? "Add predefined or custom days onto this member's current Pro expiry date."
+              : "Choose how long this user should have Pro access. Start & End dates will be saved automatically."}
+          </p>
+
+          <div className="grid grid-cols-3 gap-2">
+            {[
+              { days: 7, label: "+7 Days" },
+              { days: 15, label: "+15 Days" },
+              { days: 30, label: "+1 Month" },
+              { days: 90, label: "+3 Months" },
+              { days: 180, label: "+6 Months" },
+              { days: 365, label: "+1 Year" },
+            ].map((opt) => (
+              <button
+                key={opt.days}
+                type="button"
+                onClick={() => {
+                  setGrantDays(opt.days);
+                  setGrantCustomDays("");
+                  setGrantCustomDate("");
+                }}
+                className={`py-2 px-2.5 rounded-xl border text-xs font-bold transition-colors ${
+                  !grantCustomDate && !grantCustomDays && grantDays === opt.days
+                    ? "border-accent bg-accent/10 text-accent"
+                    : "border-border bg-surface text-text hover:border-accent/40"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label className="text-xs font-semibold text-muted block mb-1">
+                Custom Days (+/-)
+              </label>
+              <input
+                type="number"
+                min={1}
+                placeholder="e.g. 45"
+                value={grantCustomDays}
+                onChange={(e) => {
+                  setGrantCustomDays(e.target.value);
+                  setGrantCustomDate("");
+                }}
+                className="input w-full text-xs py-2"
+              />
+            </div>
+
+            <div>
+              <label className="text-xs font-semibold text-muted block mb-1">
+                Or Custom End Date
+              </label>
+              <input
+                type="date"
+                value={grantCustomDate}
+                min={new Date().toISOString().split("T")[0]}
+                onChange={(e) => {
+                  setGrantCustomDate(e.target.value);
+                  setGrantCustomDays("");
+                }}
+                className="input w-full text-xs py-2"
+              />
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setGrantTarget(null)}
+              className="btn-secondary text-xs px-4 py-2"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={loadingId === grantTarget?.id}
+              onClick={confirmGrantPro}
+              className="btn-primary text-xs px-5 py-2 inline-flex items-center gap-1.5"
+            >
+              <Crown className="w-3.5 h-3.5" />
+              {loadingId === grantTarget?.id
+                ? "Saving…"
+                : grantMode === "extend"
+                ? "Add Days"
+                : "Activate Pro"}
+            </button>
+          </div>
         </div>
-      )}
+      </Modal>
     </div>
   );
 }

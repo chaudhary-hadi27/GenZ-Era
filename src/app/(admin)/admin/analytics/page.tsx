@@ -28,16 +28,19 @@ export const revalidate = 30;
 export default async function AdminAnalyticsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ days?: string }>;
+  searchParams: Promise<{ days?: string; from?: string; to?: string }>;
 }) {
   const sp = await searchParams;
+  const from = sp?.from;
+  const to = sp?.to;
+  const isCustom = Boolean(from && to);
   const parsedDays = Number(sp?.days ?? 7);
   const days = [7, 30, 90].includes(parsedDays) ? parsedDays : 7;
 
   const [topViewed, funnel, report, financialSheet] = await Promise.all([
     getTopProducts(days, 5),
     getConversionFunnel(days),
-    getSalesReportData(days),
+    isCustom ? getSalesReportData({ from, to }) : getSalesReportData(days),
     getFinancialSheetData(days),
   ]);
 
@@ -79,11 +82,20 @@ export default async function AdminAnalyticsPage({
     <div className="p-4 md:p-6 lg:p-8 max-w-7xl mx-auto space-y-6">
       <PageHeader
         title="Sales Reports & Analytics"
-        description={`Real store performance over the last ${days} days`}
+        description={
+          isCustom
+            ? `Real store performance from ${from} to ${to}`
+            : `Real store performance over the last ${days} days`
+        }
         actions={
           <>
-            <AnalyticsTimeframeSelect days={days} />
-            <ExportReportButton points={report.dailySeries} days={days} />
+            <AnalyticsTimeframeSelect
+              days={days}
+              isCustom={isCustom}
+              from={from}
+              to={to}
+            />
+            <ExportReportButton points={report.dailySeries} days={report.days} />
           </>
         }
       />

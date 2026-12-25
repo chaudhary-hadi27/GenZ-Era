@@ -1,8 +1,11 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+
+const EMPTY_SUBSCRIBE = () => () => {};
 
 interface DetailDrawerProps {
   open: boolean;
@@ -21,6 +24,8 @@ export function DetailDrawer({
   children,
   footer,
 }: DetailDrawerProps) {
+  const mounted = useSyncExternalStore(EMPTY_SUBSCRIBE, () => true, () => false);
+
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -30,10 +35,10 @@ export function DetailDrawer({
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
-  if (!open) return null;
+  if (!open || !mounted) return null;
 
-  return (
-    <div className="fixed inset-0 z-50 flex justify-end">
+  return createPortal(
+    <div className="fixed inset-0 z-[110] flex justify-end">
       <div
         className="fixed inset-0 bg-black/50 backdrop-blur-xs"
         onClick={onClose}
@@ -56,6 +61,7 @@ export function DetailDrawer({
           <div className="px-5 py-3.5 border-t border-border bg-surface shrink-0">{footer}</div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

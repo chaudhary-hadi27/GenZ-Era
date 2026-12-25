@@ -1,0 +1,1 @@
+ALTER TABLE "deals" ADD COLUMN "pro_only" boolean DEFAULT false NOT NULL;

@@ -23,6 +23,7 @@ const DealSchema = z.object({
   startsAt: z.string().datetime(),
   endsAt: z.string().datetime().nullable().optional(),
   isActive: z.boolean().default(true),
+  proOnly: z.boolean().default(false),
 });
 
 export async function GET() {

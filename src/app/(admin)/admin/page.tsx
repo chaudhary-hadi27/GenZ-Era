@@ -20,6 +20,7 @@ import {
 import { formatDate, formatPrice } from "@/lib/utils";
 import { PageHeader } from "@/components/admin/ui/PageHeader";
 import { StatusBadge } from "@/components/admin/ui/StatusBadge";
+import { OrderPaymentToggle } from "@/components/admin/OrderPaymentToggle";
 import { AdminOrderStatusUpdate } from "@/components/admin/AdminOrderStatusUpdate";
 import { ManualOrderClient } from "@/components/admin/ManualOrderClient";
 import { AdminOverviewFilters } from "@/components/admin/AdminOverviewFilters";
@@ -43,18 +44,29 @@ function calcDelta(current: number, previous: number): number | null {
 export default async function AdminHomePage({
   searchParams,
 }: {
-  searchParams: Promise<{ range?: string; orderStatus?: string }>;
+  searchParams: Promise<{ range?: string; orderStatus?: string; from?: string; to?: string }>;
 }) {
   const params = await searchParams;
-  const rangeKey = params?.range && RANGE_DAYS[params.range] ? params.range : "7d";
+  const from = params?.from;
+  const to = params?.to;
+  const isCustom = params?.range === "custom" && Boolean(from && to);
+  const rangeKey = isCustom
+    ? "custom"
+    : params?.range && RANGE_DAYS[params.range]
+    ? params.range
+    : "7d";
   const orderStatus = params?.orderStatus || "all";
-  const rangeMeta = RANGE_DAYS[rangeKey];
+  const rangeMeta = isCustom
+    ? { days: 7, label: `${from} → ${to}` }
+    : RANGE_DAYS[rangeKey];
 
   const [revenue, needsAction, recentOrdersPage, salesReport] = await Promise.all([
     getRevenueStats(),
     getAdminNeedsActionStats(),
     getAdminOrdersPage({ status: orderStatus, limit: 8, offset: 0 }),
-    getSalesReportData(rangeMeta.days),
+    isCustom
+      ? getSalesReportData({ from, to })
+      : getSalesReportData(rangeMeta.days),
   ]);
 
   const periodOrders =
@@ -124,7 +136,12 @@ export default async function AdminHomePage({
         }
       />
 
-      <AdminOverviewFilters currentRange={rangeKey} currentOrderStatus={orderStatus} />
+      <AdminOverviewFilters
+        currentRange={rangeKey}
+        currentOrderStatus={orderStatus}
+        from={from}
+        to={to}
+      />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
         <MetricCard
@@ -260,10 +277,7 @@ export default async function AdminHomePage({
                     <td className="text-xs capitalize text-muted">
                       <div className="flex items-center gap-1.5">
                         <span>{order.paymentMethod.replace("_", " ")}</span>
-                        <StatusBadge
-                          status={order.isPaid ? "approved" : "pending"}
-                          label={order.isPaid ? "Paid" : "Unpaid"}
-                        />
+                        <OrderPaymentToggle orderId={order.id} initialPaid={order.isPaid} />
                       </div>
                     </td>
                     <td>

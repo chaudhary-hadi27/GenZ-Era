@@ -1,12 +1,15 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, Suspense } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AlertCircle, Menu, Search } from "lucide-react";
 import { AdminSidebar } from "@/components/admin/AdminSidebar";
 import { QuickCreateMenu } from "@/components/admin/ui/QuickCreateMenu";
+import { WindowDockProvider } from "@/components/ui/WindowDockContext";
+import { KeyboardNavHandler } from "@/components/ui/KeyboardNavHandler";
+import { RouteTransitionBar, UbuntuPageFrame } from "@/components/ui/RouteTransitionBar";
 
 const GlobalSearchModal = dynamic(
   () => import("@/components/admin/ui/GlobalSearchModal").then((m) => m.GlobalSearchModal),
@@ -49,7 +52,12 @@ export function AdminLayoutClient({ children, brandName, logoUrl, userName }: Pr
   }, [pathname]);
 
   return (
-    <div className="flex min-h-screen bg-surface">
+    <WindowDockProvider>
+      <Suspense fallback={null}>
+        <RouteTransitionBar />
+      </Suspense>
+      <KeyboardNavHandler />
+      <div className="flex min-h-screen bg-surface">
       <AdminSidebar
         brandName={brandName}
         logoUrl={logoUrl}
@@ -99,10 +107,13 @@ export function AdminLayoutClient({ children, brandName, logoUrl, userName }: Pr
           </div>
         </header>
 
-        <main className="flex-1 overflow-auto">{children}</main>
+        <main className="flex-1 overflow-auto">
+          <UbuntuPageFrame>{children}</UbuntuPageFrame>
+        </main>
       </div>
 
       <GlobalSearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
     </div>
+    </WindowDockProvider>
   );
 }

@@ -15,6 +15,10 @@ import {
   type ProductImageItem,
 } from "./product-form/ProductImagesSection";
 import {
+  ProductVariantsSection,
+  type VariantGroupInput,
+} from "./product-form/ProductVariantsSection";
+import {
   ProductRelatedSection,
   type RelatedProductItem,
 } from "./product-form/ProductRelatedSection";
@@ -74,6 +78,7 @@ export function ProductFormClient({
   }, [categories]);
 
   const [images, setImages] = useState<ProductImageItem[]>([]);
+  const [variants, setVariants] = useState<VariantGroupInput[]>([]);
   const isEditing = !!initialData;
 
   const {
@@ -85,7 +90,7 @@ export function ProductFormClient({
     reset,
   } = useForm<FormData>({
     resolver: zodResolver(schema),
-    defaultValues: { isFeatured: false, stock: 0, trackStock: true },
+    defaultValues: { isFeatured: false, stock: 0, trackStock: false },
   });
 
   useEffect(() => {
@@ -108,10 +113,12 @@ export function ProductFormClient({
         isFeatured: initialData.isFeatured,
       });
       setImages((initialData.images as ProductImageItem[]) || []);
+      setVariants((initialData.variants as VariantGroupInput[]) || []);
       fetchRelated(initialData.id);
     } else if (!initialData && open) {
-      reset();
+      reset({ isFeatured: false, stock: 0, trackStock: false });
       setImages([]);
+      setVariants([]);
       setRelatedProds([]);
     }
   }, [initialData, reset, open]);
@@ -166,11 +173,38 @@ export function ProductFormClient({
     setValue("description", description + (description ? " " : "") + word);
   }
 
+  function handleAutoColorTag(colorName: string) {
+    const clean = colorName.trim();
+    if (!clean) return;
+    setVariants((prev) => {
+      const idx = prev.findIndex((g) => g.type.toLowerCase() === "color");
+      const newOpt = {
+        label: clean,
+        priceModifier: 0,
+        stock: trackStock ? 10 : 999,
+      };
+      if (idx === -1) {
+        return [...prev, { type: "Color", options: [newOpt] }];
+      }
+      const existing = prev[idx];
+      if (existing.options.some((o) => o.label.toLowerCase() === clean.toLowerCase())) {
+        return prev;
+      }
+      return prev.map((g, i) =>
+        i === idx ? { ...g, options: [...g.options, newOpt] } : g
+      );
+    });
+  }
+
   async function onSubmit(data: FormData) {
     setSaving(true);
     setSaveError(null);
     try {
-      const payload = { ...data, images };
+      const normalizedImages = images.map((img) => ({
+        ...img,
+        alt: img.alt?.trim() || data.name.trim(),
+      }));
+      const payload = { ...data, images: normalizedImages, variants };
       if (!payload.categoryId) delete payload.categoryId;
       if (typeof payload.compareAtPriceRs === "number" && Number.isNaN(payload.compareAtPriceRs)) {
         delete payload.compareAtPriceRs;
@@ -302,8 +336,8 @@ export function ProductFormClient({
           </div>
         ) : (
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="col-span-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="sm:col-span-2">
                 <Input
                   label="Product Name *"
                   error={errors.name?.message}
@@ -345,7 +379,7 @@ export function ProductFormClient({
                   </div>
                 )}
               </div>
-              <div className="relative col-span-2">
+              <div className="relative sm:col-span-2">
                 <div className="flex items-end gap-2">
                   <div className="flex-1">
                     <Select
@@ -380,7 +414,7 @@ export function ProductFormClient({
                   />
                 )}
               </div>
-              <div className="col-span-2">
+              <div className="sm:col-span-2">
                 <Input
                   label="Short Description"
                   {...register("shortDescription")}
@@ -389,7 +423,19 @@ export function ProductFormClient({
               </div>
             </div>
 
-            <ProductImagesSection images={images} onChange={setImages} />
+            <ProductImagesSection
+              images={images}
+              onChange={setImages}
+              onColorTagged={handleAutoColorTag}
+            />
+
+            <ProductVariantsSection
+              variants={variants}
+              onChange={setVariants}
+              images={images}
+              basePriceRs={Number(watch("priceRs") || 0)}
+              trackStock={trackStock}
+            />
 
             {/* Advanced collapsible section */}
             <div className="border border-border rounded-xl overflow-hidden">

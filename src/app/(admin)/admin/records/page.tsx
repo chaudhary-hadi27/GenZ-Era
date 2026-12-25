@@ -9,6 +9,8 @@ import { AdminOrderStatusUpdate } from "@/components/admin/AdminOrderStatusUpdat
 import { OrderDeleteButton } from "@/components/admin/OrderDeleteButton";
 import { OrderDetailDrawerButton } from "@/components/admin/OrderDetailDrawerButton";
 import { MetricCard } from "@/components/admin/charts/MetricCard";
+import { FullscreenSection, RecordsFullscreenProvider } from "@/components/admin/ui/FullscreenSection";
+import { OrderPaymentToggle } from "@/components/admin/OrderPaymentToggle";
 import { db } from "@/lib/db";
 import { products } from "@/lib/db/schema";
 import { eq, desc } from "drizzle-orm";
@@ -111,7 +113,9 @@ export default async function AdminRecordsPage({
       </div>
 
       {/* Orders table */}
-      <div className="card p-0 overflow-hidden">
+      <RecordsFullscreenProvider>
+        <FullscreenSection>
+          <div className="card p-0 overflow-hidden">
         <RecordsControls counts={statusCounts} />
         <div className="overflow-x-auto">
           <table className="data-table">
@@ -151,11 +155,14 @@ export default async function AdminRecordsPage({
                         {order.shippingAddress?.name || "N/A"}
                       </td>
                       <td className="text-sm text-muted">
-                        {(order as any).items?.length || 0} items
+                        {(order as { items?: unknown[] }).items?.length || 0} items
                       </td>
                       <td className="text-sm font-bold text-text">{formatPrice(order.totalInPaisa)}</td>
                       <td className="text-sm capitalize text-muted">
-                        <div>{order.paymentMethod.replace("_", " ")}</div>
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span>{order.paymentMethod.replace("_", " ")}</span>
+                          <OrderPaymentToggle orderId={order.id} initialPaid={order.isPaid} />
+                        </div>
                         {order.paymentReceiptUrl && (
                           <a 
                             href={order.paymentReceiptUrl} 
@@ -196,7 +203,9 @@ export default async function AdminRecordsPage({
           pageSize={pageSize}
           totalCount={ordersPage.totalCount}
         />
-      </div>
+          </div>
+        </FullscreenSection>
+      </RecordsFullscreenProvider>
     </div>
   );
 }

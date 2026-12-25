@@ -62,12 +62,9 @@ export function Footer({ settings }: FooterProps) {
       style={{
         backgroundColor: "var(--footer-bg)",
         color: "var(--footer-text)",
-        // @ts-ignore
-        "--color-brand": "var(--footer-text)",
-        // @ts-ignore
-        "--text-muted-fg": "var(--footer-text)",
-        // @ts-ignore
-        "--brand": "var(--footer-text)"
+        ["--color-brand" as string]: "var(--footer-text)",
+        ["--text-muted-fg" as string]: "var(--footer-text)",
+        ["--brand" as string]: "var(--footer-text)",
       }}
     >
       <div className="container-pad py-6 sm:py-10 lg:py-12">

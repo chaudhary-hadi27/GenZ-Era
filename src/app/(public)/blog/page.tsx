@@ -2,6 +2,7 @@ import { getPublishedBlogPosts, getBrandSettings } from "@/lib/db/queries";
 import Image from "next/image";
 import Link from "next/link";
 import { Metadata } from "next";
+import { FileText } from "lucide-react";
 import { safeJsonLd } from "@/lib/sanitize";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -36,23 +37,24 @@ export default async function BlogPage() {
   };
 
   return (
-    <div className="container py-8 max-w-6xl">
+    <div className="container-pad py-10 sm:py-12 max-w-6xl mx-auto">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
       
-      <div className="text-center max-w-2xl mx-auto mb-12">
-        <h1 className="text-4xl font-extrabold text-brand mb-4">The {settings.name} Blog</h1>
-        <p className="text-muted text-lg">Tips, updates, and deep dives to level up your shopping game.</p>
+      <div className="text-center max-w-2xl mx-auto mb-10 sm:mb-12">
+        <h1 className="text-3xl sm:text-4xl font-extrabold text-brand mb-3">The {settings.name} Blog</h1>
+        <p className="text-muted text-base sm:text-lg">Tips, updates, and deep dives to level up your shopping game.</p>
       </div>
 
       {posts.length === 0 ? (
-        <div className="text-center py-20 bg-surface rounded-2xl border border-border">
-          <p className="text-xl text-muted font-medium">No posts published yet. Check back soon!</p>
+        <div className="text-center py-20 bg-surface rounded-2xl border border-border max-w-xl mx-auto">
+          <FileText className="w-10 h-10 text-muted mx-auto mb-3 opacity-60" />
+          <p className="text-lg text-muted font-medium">No posts published yet. Check back soon!</p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
           {posts.map((post) => (
             <Link key={post.id} href={`/blog/${post.slug}`} className="group h-full flex flex-col bg-surface rounded-2xl border border-border overflow-hidden hover:shadow-xl hover:border-accent/30 transition-all">
               {post.coverImageUrl ? (
@@ -66,8 +68,8 @@ export default async function BlogPage() {
                   />
                 </div>
               ) : (
-                <div className="h-48 w-full bg-gradient-to-br from-brand/5 to-accent/5 flex items-center justify-center">
-                  <span className="text-4xl">📝</span>
+                <div className="h-48 w-full bg-gradient-to-br from-brand/5 to-accent/5 flex items-center justify-center text-muted">
+                  <FileText className="w-10 h-10 opacity-50" />
                 </div>
               )}
               <div className="p-5 flex-1 flex flex-col">

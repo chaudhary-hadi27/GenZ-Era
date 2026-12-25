@@ -52,24 +52,30 @@ export type CalculateOrderPricingResult =
       error: string;
     };
 
+export const COIN_VALUE_PAISA = 50; // 1 Coin = Rs. 0.50
+export const MAX_COIN_SUBTOTAL_RATIO = 0.2; // Max 20% of order subtotal can be paid with coins
+
 function findBestDealForProduct(
   productId: string,
   categoryId: string | null,
-  activeDeals: PricingDeal[]
+  activeDeals: PricingDeal[],
+  userIsPro = false
 ): PricingDeal | null {
-  const productDeal = activeDeals.find(
+  const eligible = activeDeals.filter((d) => !d.proOnly || userIsPro);
+
+  const productDeal = eligible.find(
     (d) => d.scope === "products" && (d.productIds as string[] | null)?.includes(productId)
   );
   if (productDeal) return productDeal;
 
   if (categoryId) {
-    const catDeal = activeDeals.find(
+    const catDeal = eligible.find(
       (d) => d.scope === "category" && d.categoryId === categoryId
     );
     if (catDeal) return catDeal;
   }
 
-  return activeDeals.find((d) => d.scope === "all") ?? null;
+  return eligible.find((d) => d.scope === "all") ?? null;
 }
 
 /**
@@ -144,7 +150,7 @@ export function calculateOrderPricing({
           error: `Invalid option "${selectedLabel}" for ${product.name}`,
         };
       }
-      if (typeof option.stock === "number" && option.stock < item.quantity) {
+      if (product.trackStock !== false && typeof option.stock === "number" && option.stock < item.quantity) {
         return {
           ok: false,
           error: `Insufficient stock for ${product.name} (${selectedLabel})`,
@@ -154,7 +160,7 @@ export function calculateOrderPricing({
     }
 
     const basePlusVariantPaisa = Math.max(0, product.priceInPaisa + variantModifierPaisa);
-    const deal = findBestDealForProduct(product.id, product.categoryId, activeDeals);
+    const deal = findBestDealForProduct(product.id, product.categoryId, activeDeals, userIsPro);
     const unitPriceInPaisa = deal
       ? Math.max(0, applyDeal(basePlusVariantPaisa, deal))
       : basePlusVariantPaisa;
@@ -216,14 +222,16 @@ export function calculateOrderPricing({
     couponCode = coupon.code;
   }
 
-  // Coin discount (1 coin = Rs. 1 = 100 paisa)
+  // Coin discount (1 coin = Rs. 0.50 = 50 paisa, capped at 20% of subtotal so margins stay safe)
   let coinsUsed = 0;
   let coinDiscountInPaisa = 0;
   if (userId && useCoins && userCoins > 0) {
     const remainingPaisa = Math.max(0, subtotalInPaisa - couponDiscountInPaisa);
-    const maxCoinsCanUse = Math.floor(remainingPaisa / 100);
+    const subtotalCapPaisa = Math.floor(subtotalInPaisa * MAX_COIN_SUBTOTAL_RATIO);
+    const allowedCoinPaisa = Math.min(remainingPaisa, subtotalCapPaisa);
+    const maxCoinsCanUse = Math.floor(allowedCoinPaisa / COIN_VALUE_PAISA);
     coinsUsed = Math.min(userCoins, maxCoinsCanUse);
-    coinDiscountInPaisa = coinsUsed * 100;
+    coinDiscountInPaisa = coinsUsed * COIN_VALUE_PAISA;
   }
 
   // Delivery fee (0 for Pro members, free_shipping coupon, or when threshold is met)

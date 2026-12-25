@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ user }, { status: 201 });
   } catch (e) {
     if (e instanceof z.ZodError) {
-      return NextResponse.json({ error: (e as z.ZodError<any>).issues }, { status: 400 });
+      return NextResponse.json({ error: e.issues }, { status: 400 });
     }
     console.error(e);
     return NextResponse.json({ error: "Failed to update profile" }, { status: 500 });
@@ -83,13 +83,74 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const { userId, action, value } = await req.json();
+  const { userId, action, value, durationMonths, extraDays, expiresAt } = await req.json();
   if (!userId || !action) {
     return NextResponse.json({ error: "userId and action required" }, { status: 400 });
   }
 
-  if (action === "togglePro") {
-    await db.update(users).set({ isPro: Boolean(value) }).where(eq(users.id, userId));
+  if (action === "togglePro" || action === "extendPro") {
+    const grant = action === "extendPro" ? true : Boolean(value);
+    if (grant) {
+      const now = new Date();
+      let baseDate = now;
+
+      if (action === "extendPro") {
+        const [existingUser] = await db
+          .select({ proExpiresAt: users.proExpiresAt, proGrantedAt: users.proGrantedAt })
+          .from(users)
+          .where(eq(users.id, userId))
+          .limit(1);
+        if (existingUser?.proExpiresAt && existingUser.proExpiresAt > now) {
+          baseDate = new Date(existingUser.proExpiresAt);
+        }
+      }
+
+      let endDate: Date;
+      if (expiresAt) {
+        const parsed = new Date(expiresAt);
+        endDate = Number.isNaN(parsed.getTime())
+          ? new Date(baseDate.getFullYear(), baseDate.getMonth() + 1, baseDate.getDate())
+          : parsed;
+      } else if (Number(extraDays) > 0) {
+        endDate = new Date(baseDate.getTime() + Number(extraDays) * 86400000);
+      } else {
+        const months = Math.max(1, Number(durationMonths) || 1);
+        endDate = new Date(baseDate);
+        endDate.setMonth(endDate.getMonth() + months);
+      }
+
+      const updateFields: Partial<typeof users.$inferInsert> = {
+        isPro: true,
+        proExpiresAt: endDate,
+      };
+      if (action === "togglePro") {
+        updateFields.proGrantedAt = now;
+      }
+
+      const [updated] = await db
+        .update(users)
+        .set(updateFields)
+        .where(eq(users.id, userId))
+        .returning({
+          isPro: users.isPro,
+          proGrantedAt: users.proGrantedAt,
+          proExpiresAt: users.proExpiresAt,
+        });
+
+      return NextResponse.json({ ok: true, user: updated });
+    }
+
+    const [updated] = await db
+      .update(users)
+      .set({ isPro: false, proExpiresAt: null })
+      .where(eq(users.id, userId))
+      .returning({
+        isPro: users.isPro,
+        proGrantedAt: users.proGrantedAt,
+        proExpiresAt: users.proExpiresAt,
+      });
+
+    return NextResponse.json({ ok: true, user: updated });
   } else if (action === "resetPassword") {
     const hash = await bcrypt.hash(value, 12);
     await db.update(users).set({ passwordHash: hash }).where(eq(users.id, userId));

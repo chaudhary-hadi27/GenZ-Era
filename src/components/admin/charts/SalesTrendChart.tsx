@@ -124,15 +124,31 @@ export function SalesTrendChart({ data, title = "Sales Overview" }: SalesTrendCh
               strokeLinejoin="round"
             />
 
+            {/* Smooth vertical crosshair guide */}
+            {hovered && (
+              <line
+                x1={hovered.x}
+                x2={hovered.x}
+                y1={padY}
+                y2={padY + chartH}
+                stroke="var(--accent)"
+                strokeOpacity={0.35}
+                strokeDasharray="3 3"
+                strokeWidth={1.5}
+                className="transition-all duration-150 ubuntu-smooth"
+              />
+            )}
+
             {coords.map((c, idx) => (
               <g key={c.point.date}>
                 <circle
                   cx={c.x}
                   cy={c.y}
-                  r={hoveredIdx === idx ? 5 : 3}
+                  r={hoveredIdx === idx ? 5.5 : 3}
                   fill={hoveredIdx === idx ? "var(--brand)" : "var(--accent)"}
                   stroke="var(--surface)"
                   strokeWidth={1.5}
+                  className="transition-all duration-200 ubuntu-smooth"
                 />
                 <rect
                   x={c.x - Math.max(8, chartW / Math.max(2, data.length * 2))}
@@ -142,29 +158,45 @@ export function SalesTrendChart({ data, title = "Sales Overview" }: SalesTrendCh
                   fill="transparent"
                   className="cursor-pointer"
                   onMouseEnter={() => setHoveredIdx(idx)}
+                  onTouchStart={() => setHoveredIdx(idx)}
                   onMouseLeave={() => setHoveredIdx(null)}
                 />
               </g>
             ))}
           </svg>
 
-          {hovered && (
-            <div className="mt-2 flex items-center justify-between text-xs px-3 py-2 rounded-xl bg-glass border border-border">
-              <span className="font-semibold text-brand">{hovered.point.label}</span>
-              <span className="font-bold text-text">
-                {formatPrice(hovered.point.revenuePaisa)} · {hovered.point.ordersCount}{" "}
-                {hovered.point.ordersCount === 1 ? "order" : "orders"}
-              </span>
+          {/* Fixed-height smooth info bar so hovering never causes layout jump */}
+          <div className="mt-2 min-h-[38px] relative flex items-center">
+            <div
+              className={`w-full flex items-center justify-between text-xs px-3 py-2 rounded-xl bg-glass border border-border transition-all duration-200 ubuntu-smooth ${
+                hovered
+                  ? "opacity-100 translate-y-0"
+                  : "opacity-0 -translate-y-1 pointer-events-none absolute inset-0"
+              }`}
+            >
+              {hovered && (
+                <>
+                  <span className="font-semibold text-brand">{hovered.point.label}</span>
+                  <span className="font-bold text-text">
+                    {formatPrice(hovered.point.revenuePaisa)} · {hovered.point.ordersCount}{" "}
+                    {hovered.point.ordersCount === 1 ? "order" : "orders"}
+                  </span>
+                </>
+              )}
             </div>
-          )}
 
-          {!hovered && data.length > 1 && (
-            <div className="flex justify-between text-[11px] text-muted px-2 mt-1">
-              <span>{data[0].label}</span>
-              <span>{data[Math.floor(data.length / 2)].label}</span>
-              <span>{data[data.length - 1].label}</span>
-            </div>
-          )}
+            {data.length > 1 && (
+              <div
+                className={`w-full flex justify-between text-[11px] text-muted px-2 transition-all duration-200 ubuntu-smooth ${
+                  hovered ? "opacity-0 pointer-events-none" : "opacity-100"
+                }`}
+              >
+                <span>{data[0].label}</span>
+                <span>{data[Math.floor(data.length / 2)].label}</span>
+                <span>{data[data.length - 1].label}</span>
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>

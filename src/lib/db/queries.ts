@@ -346,7 +346,8 @@ export async function getActiveDeals() {
 
 export async function getDealForProduct(
   productId: string,
-  categoryId: string | null
+  categoryId: string | null,
+  includeProOnly = false
 ): Promise<typeof deals.$inferSelect | null> {
   const activeSql = and(
     eq(deals.isActive, true),
@@ -356,11 +357,13 @@ export async function getDealForProduct(
   );
 
   // Priority: product-specific > category > all
-  const allDeals = await db
+  const rows = await db
     .select()
     .from(deals)
     .where(activeSql)
     .orderBy(desc(deals.startsAt));
+
+  const allDeals = includeProOnly ? rows : rows.filter((d) => !d.proOnly);
 
   // Check product-specific
   const productDeal = allDeals.find(
@@ -693,10 +696,10 @@ export function normalizePhone(phone: string): string {
   return digits;
 }
 
-export async function getOrderByIdOrNumber(identifier: string, phone: string) {
+export async function getOrderByIdOrNumber(identifier: string, phone?: string) {
   const cleanId = identifier.trim();
-  const normalizedPhone = normalizePhone(phone);
-  if (!cleanId || !normalizedPhone) return null;
+  const normalizedPhone = phone ? normalizePhone(phone) : "";
+  if (!cleanId) return null;
 
   const conditions = [isNull(orders.deletedAt)];
 
@@ -716,9 +719,11 @@ export async function getOrderByIdOrNumber(identifier: string, phone: string) {
 
   if (!order.length) return null;
 
-  const orderPhone = normalizePhone(order[0].shippingAddress?.phone ?? "");
-  if (!orderPhone || orderPhone !== normalizedPhone) {
-    return null;
+  if (normalizedPhone) {
+    const orderPhone = normalizePhone(order[0].shippingAddress?.phone ?? "");
+    if (!orderPhone || orderPhone !== normalizedPhone) {
+      return null;
+    }
   }
 
   const items = await db
@@ -734,6 +739,28 @@ export async function getOrderByIdOrNumber(identifier: string, phone: string) {
   }));
 
   return { ...order[0], items: populatedItems };
+}
+
+export async function getOrdersByPhone(phone: string, limit = 20) {
+  const normalizedPhone = normalizePhone(phone);
+  if (!normalizedPhone || normalizedPhone.length < 7) return [];
+
+  const last7 = normalizedPhone.slice(-7);
+  const candidates = await db
+    .select()
+    .from(orders)
+    .where(
+      and(
+        isNull(orders.deletedAt),
+        sql`regexp_replace(coalesce(${orders.shippingAddress}->>'phone', ''), '\\D', '', 'g') LIKE ${"%" + last7}`
+      )
+    )
+    .orderBy(desc(orders.createdAt))
+    .limit(Math.min(limit, 50));
+
+  return candidates.filter(
+    (o) => normalizePhone(o.shippingAddress?.phone ?? "") === normalizedPhone
+  );
 }
 
 export async function cancelOrder(orderId: string, userId: string) {
@@ -880,13 +907,11 @@ export async function updateOrderStatus(
           .where(eq(users.id, existing.userId))
           .limit(1);
 
-        const items = await tx
-          .select({ quantity: orderItems.quantity })
-          .from(orderItems)
-          .where(eq(orderItems.orderId, orderId));
-
-        const totalQty = items.reduce((sum, i) => sum + i.quantity, 0);
-        const coinsEarned = totalQty * (dbUser?.isPro ? 20 : 10);
+        // Award order coins ONLY to active Pro members:
+        // 4 coins per Rs. 100 spent (at 1 Coin = Rs. 0.50 => sustainable 2% cashback)
+        const coinsEarned = dbUser?.isPro
+          ? Math.floor((existing.subtotalInPaisa / 10000) * 4)
+          : 0;
 
         if (coinsEarned > 0) {
           await tx
@@ -1101,12 +1126,37 @@ export async function getActiveProMemberCount(): Promise<number> {
   return rows[0]?.count ?? 0;
 }
 
-export async function getSalesReportData(days = 7) {
-  const safeDays = [7, 30, 90].includes(days) ? days : 7;
+export async function getSalesReportData(
+  daysOrRange: number | { days?: number; from?: string; to?: string } = 7
+) {
+  const opts = typeof daysOrRange === "number" ? { days: daysOrRange } : daysOrRange;
   const now = new Date();
-  const since = new Date(now);
-  since.setUTCHours(0, 0, 0, 0);
-  since.setUTCDate(since.getUTCDate() - (safeDays - 1));
+
+  let since: Date;
+  let until: Date = now;
+  let safeDays: number;
+
+  const parsedFrom = opts.from ? new Date(`${opts.from}T00:00:00.000Z`) : null;
+  const parsedTo = opts.to ? new Date(`${opts.to}T23:59:59.999Z`) : null;
+
+  if (
+    parsedFrom &&
+    parsedTo &&
+    !Number.isNaN(parsedFrom.getTime()) &&
+    !Number.isNaN(parsedTo.getTime()) &&
+    parsedFrom <= parsedTo
+  ) {
+    since = parsedFrom;
+    until = parsedTo;
+    const rawDays = Math.ceil((until.getTime() - since.getTime()) / 86400000);
+    safeDays = Math.min(365, Math.max(1, rawDays));
+  } else {
+    const d = opts.days ?? 7;
+    safeDays = [1, 7, 30, 90].includes(d) ? d : 7;
+    since = new Date(now);
+    since.setUTCHours(0, 0, 0, 0);
+    since.setUTCDate(since.getUTCDate() - (safeDays - 1));
+  }
 
   const prevSince = new Date(since);
   prevSince.setUTCDate(prevSince.getUTCDate() - safeDays);
@@ -1123,7 +1173,8 @@ export async function getSalesReportData(days = 7) {
         and(
           isNull(orders.deletedAt),
           ne(orders.status, "cancelled"),
-          gte(orders.createdAt, since)
+          gte(orders.createdAt, since),
+          lte(orders.createdAt, until)
         )
       )
       .groupBy(sql`date_trunc('day', ${orders.createdAt} AT TIME ZONE 'UTC')`),
@@ -1152,7 +1203,8 @@ export async function getSalesReportData(days = 7) {
         and(
           isNull(orders.deletedAt),
           ne(orders.status, "cancelled"),
-          gte(orders.createdAt, since)
+          gte(orders.createdAt, since),
+          lte(orders.createdAt, until)
         )
       )
       .groupBy(orders.paymentMethod)
@@ -1170,7 +1222,7 @@ export async function getSalesReportData(days = 7) {
       .limit(5),
   ]);
 
-  const dailySeries = zeroFillDailySeries(dailyRows, safeDays, now);
+  const dailySeries = zeroFillDailySeries(dailyRows, safeDays, until);
   const currentRevenuePaisa = dailySeries.reduce((s, d) => s + d.revenuePaisa, 0);
   const currentOrdersCount = dailySeries.reduce((s, d) => s + d.ordersCount, 0);
 

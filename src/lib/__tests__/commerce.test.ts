@@ -133,6 +133,7 @@ function makeDeal(overrides: Partial<PricingDeal> = {}): PricingDeal {
     productIds: [],
     startsAt: new Date("2026-01-01T00:00:00Z"),
     endsAt: null,
+    proOnly: false,
     isActive: true,
     revenueGenerated: 0,
     createdAt: new Date("2026-01-01T00:00:00Z"),
@@ -178,11 +179,12 @@ describe("calculateOrderPricing", () => {
     expect(res.ok).toBe(true);
     if (!res.ok) return;
     // (200000 + 25000) * 0.9 = 202500
+    // Coin value = 50 paisa, 20% cap = 40500 paisa -> 100 coins = 5000 paisa (< cap)
     expect(res.subtotalInPaisa).toBe(202500);
     expect(res.couponDiscountInPaisa).toBe(50000);
-    expect(res.coinDiscountInPaisa).toBe(10000); // 100 coins * 100 paisa
+    expect(res.coinDiscountInPaisa).toBe(5000); // 100 coins * 50 paisa
     expect(res.coinsUsed).toBe(100);
-    expect(res.totalInPaisa).toBe(142500);
+    expect(res.totalInPaisa).toBe(147500);
   });
 
   it("rejects inactive products and insufficient variant stock", () => {
@@ -243,6 +245,75 @@ describe("calculateOrderPricing", () => {
     if (!res2.ok) return;
     expect(res2.shippingFeeInPaisa).toBe(20000);
     expect(res2.totalInPaisa).toBe(220000);
+  });
+
+  it("supports color variants with positive and negative price modifiers and clamps at zero", () => {
+    const product = makeProduct({
+      trackStock: false,
+      variants: [
+        {
+          type: "Color",
+          options: [
+            { label: "Black", priceModifier: 0, stock: 0 },
+            { label: "Gold", priceModifier: 50000, stock: 0 },
+            { label: "Basic", priceModifier: -250000, stock: 0 },
+          ],
+        },
+      ],
+    });
+
+    const res = calculateOrderPricing({
+      items: [
+        { productId: "prod-1", quantity: 1, selectedVariants: { Color: "Gold" } },
+        { productId: "prod-1", quantity: 1, selectedVariants: { Color: "Basic" } },
+      ],
+      productsById: new Map([[product.id, product]]),
+      activeDeals: [],
+    });
+
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    // Gold: 200000 + 50000 = 250000; Basic: max(0, 200000 - 250000) = 0
+    expect(res.lineItems[0]?.unitPriceInPaisa).toBe(250000);
+    expect(res.lineItems[1]?.unitPriceInPaisa).toBe(0);
+    expect(res.subtotalInPaisa).toBe(250000);
+  });
+
+  it("applies proOnly deals exclusively to Pro members and caps coins at 20% of subtotal", () => {
+    const product = makeProduct();
+    const vipDeal = makeDeal({ type: "percentage", value: 50, proOnly: true });
+
+    const nonProRes = calculateOrderPricing({
+      items: [{ productId: "prod-1", quantity: 1, selectedVariants: {} }],
+      productsById: new Map([[product.id, product]]),
+      activeDeals: [vipDeal],
+      userId: "user-1",
+      userIsPro: false,
+      userCoins: 5000,
+      useCoins: true,
+    });
+    expect(nonProRes.ok).toBe(true);
+    if (!nonProRes.ok) return;
+    // Non-Pro does NOT get 50% VIP deal -> subtotal 200000; max coin discount = 20% (40000 paisa = 800 coins)
+    expect(nonProRes.subtotalInPaisa).toBe(200000);
+    expect(nonProRes.coinsUsed).toBe(800);
+    expect(nonProRes.coinDiscountInPaisa).toBe(40000);
+
+    const proRes = calculateOrderPricing({
+      items: [{ productId: "prod-1", quantity: 1, selectedVariants: {} }],
+      productsById: new Map([[product.id, product]]),
+      activeDeals: [vipDeal],
+      userId: "user-2",
+      userIsPro: true,
+      userCoins: 5000,
+      useCoins: true,
+    });
+    expect(proRes.ok).toBe(true);
+    if (!proRes.ok) return;
+    // Pro gets 50% VIP deal -> subtotal 100000; max coin discount = 20% (20000 paisa = 400 coins)
+    expect(proRes.subtotalInPaisa).toBe(100000);
+    expect(proRes.coinsUsed).toBe(400);
+    expect(proRes.coinDiscountInPaisa).toBe(20000);
   });
 });
 

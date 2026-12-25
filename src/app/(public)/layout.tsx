@@ -1,9 +1,11 @@
+import { Suspense } from "react";
 import { getBrandSettings } from "@/lib/db/queries";
 import { Header } from "@/components/public/Header";
 import { Footer } from "@/components/public/Footer";
 import { CartDrawer } from "@/components/public/CartDrawer";
 import { PWAInstallPopup } from "@/components/public/PWAInstallPopup";
 import { WhatsAppButton } from "@/components/public/WhatsAppButton";
+import { RouteTransitionBar, UbuntuPageFrame } from "@/components/ui/RouteTransitionBar";
 
 export default async function PublicLayout({
   children,
@@ -15,6 +17,9 @@ export default async function PublicLayout({
   return (
     // FIX: min-h-screen + flex column so footer sticks to bottom
     <div className="flex flex-col min-h-screen">
+      <Suspense fallback={null}>
+        <RouteTransitionBar />
+      </Suspense>
       <Header
         brandName={settings.name}
         logoUrl={settings.logoUrl}
@@ -30,7 +35,7 @@ export default async function PublicLayout({
         className="flex-1"
         style={{ paddingTop: "var(--header-h)" }}
       >
-        {children}
+        <UbuntuPageFrame>{children}</UbuntuPageFrame>
         <Footer settings={settings} />
       </main>
 

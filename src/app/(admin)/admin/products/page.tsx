@@ -3,9 +3,12 @@ import { AlertTriangle, CheckCircle2, Package, XCircle } from "lucide-react";
 import { getAdminProducts, getActiveCategories } from "@/lib/db/queries";
 import { getCoverImage } from "@/lib/utils";
 import { ProductFormClient } from "@/components/admin/ProductFormClient";
+import { ProductExcelImportModal } from "@/components/admin/ProductExcelImportModal";
 import { ProductActionsClient } from "@/components/admin/ProductActionsClient";
 import { AdminProductQuickEdit } from "@/components/admin/AdminProductQuickEdit";
+import { ProductStatusToggle } from "@/components/admin/ProductStatusToggle";
 import { AdminProductsFilterBar } from "@/components/admin/AdminProductsFilterBar";
+import { CatalogSectionTabs } from "@/components/admin/ui/CatalogSectionTabs";
 import { MetricCard } from "@/components/admin/charts/MetricCard";
 import { CopyShareButton } from "@/components/admin/ui/CopyShareButton";
 
@@ -62,6 +65,7 @@ export default async function AdminProductsPage({
 
   return (
     <div className="p-3 md:p-6 lg:p-8 max-w-7xl mx-auto">
+      <CatalogSectionTabs />
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6 md:mb-8">
         <div>
           <h1 className="font-display font-bold text-xl md:text-2xl text-brand">
@@ -71,7 +75,8 @@ export default async function AdminProductsPage({
             Add, edit, and organize your catalog
           </p>
         </div>
-        <div className="flex gap-2 w-full sm:w-auto">
+        <div className="flex gap-2 w-full sm:w-auto flex-wrap">
+          <ProductExcelImportModal />
           <ProductFormClient categories={categories} />
         </div>
       </div>
@@ -187,9 +192,7 @@ export default async function AdminProductsPage({
                       </td>
                       <td className="font-bold text-sm">{p.totalSales}</td>
                       <td>
-                        <span className={p.isActive ? "pill-delivered" : "pill-pending"}>
-                          {p.isActive ? "Live" : "Draft"}
-                        </span>
+                        <ProductStatusToggle productId={p.id} initialActive={p.isActive} />
                       </td>
                       <td>
                         <div className="flex items-center gap-1.5">

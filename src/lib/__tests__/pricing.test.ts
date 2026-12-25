@@ -27,6 +27,7 @@ function makeDeal(overrides: Partial<Deal> = {}): Deal {
     startsAt: new Date("2026-01-01T00:00:00Z"),
     endsAt: null,
     isActive: true,
+    proOnly: false,
     revenueGenerated: 0,
     createdAt: new Date("2026-01-01T00:00:00Z"),
     deletedAt: null,

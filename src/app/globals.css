@@ -942,3 +942,214 @@
     max-height: 320px;
   }
 }
+
+/* Ubuntu / GNOME smooth motion curves */
+:root {
+  --ease-ubuntu: cubic-bezier(0.1, 0.9, 0.2, 1);
+  --ease-ubuntu-in: cubic-bezier(0.4, 0, 1, 1);
+}
+
+@keyframes ubuntuWindowIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ubuntuDockIn {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ubuntuPageFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.ubuntu-page-in {
+  animation: ubuntuPageFade 200ms var(--ease-ubuntu) both;
+}
+
+.ubuntu-window-in {
+  animation: ubuntuWindowIn 260ms var(--ease-ubuntu) both;
+  will-change: transform, opacity;
+}
+
+.ubuntu-dock-in {
+  animation: ubuntuDockIn 220ms var(--ease-ubuntu) both;
+  will-change: transform, opacity;
+}
+
+.ubuntu-smooth {
+  transition-timing-function: var(--ease-ubuntu);
+}
+
+/* Clean Blog Article HTML/CSS Styling */
+.blog-article {
+  color: var(--text);
+  font-size: 1.035rem;
+  line-height: 1.8;
+  word-break: break-word;
+}
+.blog-article > *:first-child {
+  margin-top: 0;
+}
+.blog-article h1,
+.blog-article h2,
+.blog-article h3,
+.blog-article h4 {
+  color: var(--brand);
+  font-weight: 800;
+  line-height: 1.25;
+  margin-top: 1.75em;
+  margin-bottom: 0.65em;
+  letter-spacing: -0.015em;
+}
+.blog-article h1 { font-size: 1.875rem; }
+.blog-article h2 { font-size: 1.5rem; }
+.blog-article h3 { font-size: 1.25rem; }
+.blog-article p {
+  margin-bottom: 1.15em;
+}
+.blog-article ul,
+.blog-article ol {
+  padding-left: 1.5rem;
+  margin-bottom: 1.25em;
+}
+.blog-article ul { list-style: disc; }
+.blog-article ol { list-style: decimal; }
+.blog-article li {
+  margin-bottom: 0.45em;
+}
+.blog-article a {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.blog-article a:hover {
+  opacity: 0.85;
+}
+.blog-article blockquote {
+  border-left: 4px solid var(--accent);
+  background: var(--glass);
+  padding: 0.85rem 1.25rem;
+  border-radius: 0 0.75rem 0.75rem 0;
+  margin: 1.5em 0;
+  font-style: italic;
+}
+.blog-article img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 1rem;
+  border: 1px solid var(--border);
+  margin: 1.5em auto;
+  display: block;
+}
+.blog-article pre,
+.blog-article code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.875em;
+  background: var(--glass);
+  border-radius: 0.375rem;
+}
+.blog-article code {
+  padding: 0.15rem 0.4rem;
+}
+.blog-article pre {
+  padding: 1rem 1.25rem;
+  overflow-x: auto;
+  margin: 1.25em 0;
+  border: 1px solid var(--border);
+}
+.blog-article pre code {
+  background: transparent;
+  padding: 0;
+}
+.blog-article table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1.5em 0;
+  font-size: 0.925rem;
+}
+.blog-article th,
+.blog-article td {
+  border: 1px solid var(--border);
+  padding: 0.6rem 0.85rem;
+  text-align: left;
+}
+.blog-article th {
+  background: var(--glass);
+  font-weight: 700;
+}
+
+/* Reusable Multi-Column & Image-Row Blog Layouts */
+.blog-article .blog-split {
+  display: grid;
+  grid-template-columns: 1fr;
+  align-items: center;
+  margin: 1.75rem 0;
+}
+@media (min-width: 768px) {
+  .blog-article .blog-split {
+    grid-template-columns: 1.1fr 0.9fr;
+  }
+  .blog-article .blog-split-reverse > :first-child {
+    order: 2;
+  }
+  .blog-article .blog-split-reverse > :last-child {
+    order: 1;
+  }
+}
+.blog-article .blog-gallery-row {
+  display: grid;
+  grid-template-columns: 1fr;
+  margin: 1.75rem 0;
+}
+@media (min-width: 640px) {
+  .blog-article .blog-gallery-row {
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  }
+}
+.blog-article .blog-gap-sm { gap: 0.75rem; }
+.blog-article .blog-gap-md { gap: 1.25rem; }
+.blog-article .blog-gap-lg { gap: 2rem; }
+.blog-article .blog-media-frame {
+  border-radius: 1rem;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: #ffffff;
+  aspect-ratio: 4 / 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.blog-article .blog-media-frame img {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  object-fit: contain;
+}
+.blog-article .blog-media-cover img {
+  object-fit: cover;
+}
+.blog-article .blog-callout {
+  padding: 1.1rem 1.25rem;
+  border-radius: 1rem;
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  background: var(--glass);
+  margin: 1.5rem 0;
+}

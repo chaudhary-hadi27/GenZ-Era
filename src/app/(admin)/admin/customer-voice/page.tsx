@@ -53,12 +53,24 @@ interface ContactMessage {
 type Tab = "reviews" | "survey" | "messages";
 
 export default function CustomerVoicePage() {
-  const [tab, setTab] = useState<Tab>("reviews");
+  const [tab, setTab] = useState<Tab>(() => {
+    if (typeof window !== "undefined") {
+      const t = new URLSearchParams(window.location.search).get("tab");
+      if (t === "reviews" || t === "survey" || t === "messages") return t;
+    }
+    return "reviews";
+  });
 
   // Review state
   const [reviews, setReviews] = useState<Review[]>([]);
   const [products, setProducts] = useState<Record<string, string>>({});
-  const [reviewFilter, setReviewFilter] = useState<"all" | "pending" | "approved">("all");
+  const [reviewFilter, setReviewFilter] = useState<"all" | "pending" | "approved">(() => {
+    if (typeof window !== "undefined") {
+      const f = new URLSearchParams(window.location.search).get("filter");
+      if (f === "all" || f === "pending" || f === "approved") return f;
+    }
+    return "all";
+  });
   const [actioning, setActioning] = useState<string | null>(null);
 
   // Survey state
@@ -73,15 +85,6 @@ export default function CustomerVoicePage() {
   const [markingRead, setMarkingRead] = useState(false);
 
   useEffect(() => {
-    const sp = new URLSearchParams(window.location.search);
-    const t = sp.get("tab");
-    const f = sp.get("filter");
-    if (t === "reviews" || t === "survey" || t === "messages") {
-      setTab(t);
-    }
-    if (f === "all" || f === "pending" || f === "approved") {
-      setReviewFilter(f);
-    }
     loadAll();
   }, []);
 

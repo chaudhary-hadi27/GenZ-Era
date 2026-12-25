@@ -8,7 +8,9 @@ import { PageHeader } from "@/components/admin/ui/PageHeader";
 import { StatusBadge } from "@/components/admin/ui/StatusBadge";
 import { AdminOrderStatusUpdate } from "@/components/admin/AdminOrderStatusUpdate";
 import { OrderDeleteButton } from "@/components/admin/OrderDeleteButton";
+import { OrderPaymentToggle } from "@/components/admin/OrderPaymentToggle";
 import { ExportPDFButton } from "@/components/admin/RecordsControls";
+import { LocalFullscreenWrapper } from "@/components/admin/ui/FullscreenSection";
 
 export const revalidate = 0;
 
@@ -47,17 +49,15 @@ export default async function AdminOrderDetailPage({
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={order.status} />
-            <StatusBadge
-              status={order.isPaid ? "approved" : "pending"}
-              label={order.isPaid ? "Paid" : "Unpaid"}
-            />
+            <OrderPaymentToggle orderId={order.id} initialPaid={order.isPaid} size="md" />
             <ExportPDFButton />
             <OrderDeleteButton orderId={order.id} />
           </div>
         }
       />
 
-      <div className="grid lg:grid-cols-[1fr_340px] gap-6 items-start">
+      <LocalFullscreenWrapper title="Order">
+        <div className="grid lg:grid-cols-[1fr_340px] gap-6 items-start">
         <div className="space-y-6">
           {/* Items Table */}
           <div className="card p-0 overflow-hidden">
@@ -219,6 +219,7 @@ export default async function AdminOrderDetailPage({
           )}
         </div>
       </div>
+      </LocalFullscreenWrapper>
     </div>
   );
 }

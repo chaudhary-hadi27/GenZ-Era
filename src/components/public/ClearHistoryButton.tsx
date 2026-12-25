@@ -20,8 +20,8 @@ export function ClearHistoryButton() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       router.refresh();
-    } catch (e: any) {
-      alert(e.message || "Failed to clear history");
+    } catch (e) {
+      alert(e instanceof Error ? e.message : "Failed to clear history");
     } finally {
       setClearing(false);
     }

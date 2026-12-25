@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useSyncExternalStore } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useSession, signOut } from "next-auth/react";
@@ -102,11 +102,21 @@ function AccountDropdown({ session }: { session: ReturnType<typeof useSession>["
   );
 }
 
+const EMPTY_SUBSCRIBE = () => () => {};
+
+interface SearchResultProduct {
+  id: string;
+  name: string;
+  slug: string;
+  priceInPaisa: number;
+  images?: Array<{ url: string; isCover?: boolean }>;
+}
+
 export function Header({ brandName, logoUrl, accentColor = "#e94560" }: HeaderProps) {
   const [scrolled, setScrolled] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchVal, setSearchVal] = useState("");
-  const [searchResults, setSearchResults] = useState<any[]>([]);
+  const [searchResults, setSearchResults] = useState<SearchResultProduct[]>([]);
   const [searchLoading, setSearchLoading] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const searchContainerRef = useRef<HTMLDivElement>(null);
@@ -115,10 +125,9 @@ export function Header({ brandName, logoUrl, accentColor = "#e94560" }: HeaderPr
   const totalItems = useCartStore((s) => s.getTotalItems());
   const { toggleCart, toggleMobileMenu, isMobileMenuOpen } = useUIStore();
 
-  const [mounted, setMounted] = useState(false);
+  const mounted = useSyncExternalStore(EMPTY_SUBSCRIBE, () => true, () => false);
 
   useEffect(() => {
-    setMounted(true);
     const handler = () => setScrolled(window.scrollY > 10);
     window.addEventListener("scroll", handler, { passive: true });
     return () => window.removeEventListener("scroll", handler);

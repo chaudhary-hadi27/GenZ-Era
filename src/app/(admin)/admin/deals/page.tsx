@@ -7,6 +7,7 @@ import { formatPrice } from "@/lib/utils";
 import { DealFormClient } from "@/components/admin/DealFormClient";
 import { CouponFormClient } from "@/components/admin/CouponFormClient";
 import { MetricCard } from "@/components/admin/charts/MetricCard";
+import { CatalogSectionTabs } from "@/components/admin/ui/CatalogSectionTabs";
 
 export const revalidate = 0; // always fresh for admin dashboard
 
@@ -38,6 +39,7 @@ export default async function AdminDealsPage({
 
   return (
     <div className="p-4 md:p-8 space-y-6 md:space-y-8">
+      <CatalogSectionTabs />
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
           <h1 className="font-display font-bold text-2xl text-brand">Deals &amp; Coupon Engine</h1>
@@ -117,7 +119,16 @@ export default async function AdminDealsPage({
                     d.isActive && d.startsAt <= now && (!d.endsAt || d.endsAt > now);
                   return (
                     <tr key={d.id}>
-                      <td className="font-semibold">{d.name}</td>
+                      <td className="font-semibold">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span>{d.name}</span>
+                          {d.proOnly && (
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                              PRO ONLY
+                            </span>
+                          )}
+                        </div>
+                      </td>
                       <td className="text-sm capitalize text-muted">{d.type}</td>
                       <td className="font-bold text-accent">
                         {d.type === "percentage" ? `${d.value}% OFF` : formatPrice(d.value)}
@@ -149,7 +160,11 @@ export default async function AdminDealsPage({
                         </span>
                       </td>
                       <td className="text-right">
-                        <DealFormClient deal={d as any} categories={allCategories} products={allProducts} />
+                        <DealFormClient
+                          deal={d as unknown as React.ComponentProps<typeof DealFormClient>["deal"]}
+                          categories={allCategories}
+                          products={allProducts}
+                        />
                       </td>
                     </tr>
                   );
@@ -236,7 +251,9 @@ export default async function AdminDealsPage({
                         </span>
                       </td>
                       <td className="text-right">
-                        <CouponFormClient coupon={c as any} />
+                        <CouponFormClient
+                          coupon={c as unknown as React.ComponentProps<typeof CouponFormClient>["coupon"]}
+                        />
                       </td>
                     </tr>
                   );

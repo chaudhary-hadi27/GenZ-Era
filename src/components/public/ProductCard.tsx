@@ -13,7 +13,23 @@ interface ProductCardProps {
 }
 
 export function ProductCard({ product, dealPrice, priority = false }: ProductCardProps) {
-  const coverUrl = getCoverImage(product.images as Array<{ url: string; isCover: boolean }>);
+  const imgs = (product.images ?? []) as Array<{
+    url: string;
+    isCover: boolean;
+    fit?: "contain" | "cover";
+    position?: "center" | "top" | "bottom";
+    scale?: number;
+  }>;
+  const coverItem = imgs.find((i) => i.isCover) ?? imgs[0];
+  const coverUrl = getCoverImage(imgs);
+  const coverFit = coverItem?.fit ?? "contain";
+  const coverPos =
+    coverItem?.position === "top"
+      ? "object-top"
+      : coverItem?.position === "bottom"
+      ? "object-bottom"
+      : "object-center";
+  const coverScale = (coverItem?.scale ?? 100) / 100;
   const displayPrice = dealPrice ?? product.priceInPaisa;
   const comparePrice = dealPrice
     ? product.priceInPaisa
@@ -29,13 +45,16 @@ export function ProductCard({ product, dealPrice, priority = false }: ProductCar
     <article className="product-card bg-surface rounded-2xl border border-border overflow-hidden group">
       {/* Image */}
       <Link href={`/products/${product.slug}`} className="block relative">
-        <div className="relative aspect-square bg-surface overflow-hidden">
+        <div className="relative aspect-square bg-white overflow-hidden">
           <Image
             src={coverUrl}
             alt={product.name}
             fill
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
-            className="object-cover group-hover:scale-105 transition-transform duration-[var(--dur-slow)] [transition-timing-function:var(--ease-out)]"
+            style={coverScale !== 1 ? { transform: `scale(${coverScale})` } : undefined}
+            className={`${coverPos} ${
+              coverFit === "contain" ? "object-contain p-2" : "object-cover"
+            } group-hover:scale-105 transition-transform duration-[var(--dur-slow)] [transition-timing-function:var(--ease-out)]`}
             priority={priority}
           />
 

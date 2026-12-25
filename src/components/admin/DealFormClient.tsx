@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Bot, Gift, Package, Pencil, Percent, Rocket, Tag, Truck, Zap, type LucideIcon } from "lucide-react";
+import { Bot, Crown, Gift, Package, Pencil, Percent, Rocket, Tag, Truck, Zap, type LucideIcon } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { Input, Select } from "@/components/ui/Input";
@@ -27,6 +27,7 @@ interface Deal {
   categoryId: string | null;
   productIds: string[] | null;
   isActive: boolean;
+  proOnly?: boolean;
 }
 
 interface Category {
@@ -71,9 +72,10 @@ export function DealFormClient({
     endsAt: deal ? formatDatetimeLocal(deal.endsAt) : "",
     categoryId: deal?.categoryId || "",
     productIds: deal?.productIds || [],
+    proOnly: Boolean(deal?.proOnly),
   });
 
-  function set(k: string, v: any) {
+  function set(k: string, v: string | string[] | boolean) {
     setForm((prev) => ({ ...prev, [k]: v }));
   }
 
@@ -92,6 +94,7 @@ export function DealFormClient({
         categoryId: form.scope === "category" ? form.categoryId || null : null,
         productIds: form.scope === "products" ? form.productIds : [],
         isActive: deal ? deal.isActive : true,
+        proOnly: form.proOnly,
       };
 
       const res = await fetch("/api/deals", {
@@ -288,6 +291,26 @@ export function DealFormClient({
                 value={form.endsAt}
                 onChange={(e) => set("endsAt", e.target.value)}
               />
+
+              <label className="col-span-2 flex items-center justify-between gap-3 p-3 rounded-xl border border-amber-300/60 bg-amber-50/60 cursor-pointer">
+                <div className="flex items-center gap-2.5">
+                  <Crown className="w-4 h-4 text-amber-600 shrink-0" />
+                  <div>
+                    <span className="text-xs font-bold text-brand block">
+                      Pro Members Only (Inner Circle Deal)
+                    </span>
+                    <span className="text-[11px] text-muted">
+                      Only active Pro members receive this discount (e.g. 50% OFF VIP drop).
+                    </span>
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={form.proOnly}
+                  onChange={(e) => set("proOnly", e.target.checked)}
+                  className="w-4 h-4 accent-amber-600 rounded"
+                />
+              </label>
             </div>
 
             {/* Auto-schedule notice */}

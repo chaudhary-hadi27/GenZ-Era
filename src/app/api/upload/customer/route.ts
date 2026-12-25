@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { uploadProductImage } from "@/lib/cloudinary";
+import { verifyPaymentReceiptImage } from "@/lib/receipt-verifier";
 import { getClientIp, rateLimitResponse, uploadRateLimiter } from "@/lib/rate-limit";
 
 const MAX_CUSTOMER_IMAGE_SIZE = 5 * 1024 * 1024; // 5 MB
@@ -76,6 +77,20 @@ export async function POST(req: NextRequest) {
         { error: "File contents do not match a valid JPEG, PNG, or WebP image." },
         { status: 400 }
       );
+    }
+
+    if (rawType === "receipt") {
+      const check = await verifyPaymentReceiptImage(buffer, file.type);
+      if (!check.valid) {
+        return NextResponse.json(
+          {
+            error:
+              check.reason ||
+              "Please upload a valid payment receipt or bank transfer screenshot.",
+          },
+          { status: 400 }
+        );
+      }
     }
 
     const folder = rawType === "review" ? "shopos/reviews" : "shopos/receipts";
