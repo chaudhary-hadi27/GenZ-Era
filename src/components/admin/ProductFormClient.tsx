@@ -31,6 +31,7 @@ const schema = z.object({
   costPriceRs: z.number().positive().optional(),
   stock: z.number().int().min(0),
   trackStock: z.boolean(),
+  popupPriority: z.number().int().min(0).max(10),
   categoryId: z.string().optional(),
   description: z.string().optional(),
   shortDescription: z.string().max(300).optional(),
@@ -90,7 +91,7 @@ export function ProductFormClient({
     reset,
   } = useForm<FormData>({
     resolver: zodResolver(schema),
-    defaultValues: { isFeatured: false, stock: 0, trackStock: false },
+    defaultValues: { isFeatured: false, stock: 0, trackStock: false, popupPriority: 5 },
   });
 
   useEffect(() => {
@@ -106,6 +107,7 @@ export function ProductFormClient({
           : undefined,
         stock: initialData.stock,
         trackStock: initialData.trackStock !== false,
+        popupPriority: initialData.popupPriority ?? 5,
         categoryId: initialData.categoryId || undefined,
         description: initialData.description || undefined,
         shortDescription: initialData.shortDescription || undefined,
@@ -116,7 +118,7 @@ export function ProductFormClient({
       setVariants((initialData.variants as VariantGroupInput[]) || []);
       fetchRelated(initialData.id);
     } else if (!initialData && open) {
-      reset({ isFeatured: false, stock: 0, trackStock: false });
+      reset({ isFeatured: false, stock: 0, trackStock: false, popupPriority: 5 });
       setImages([]);
       setVariants([]);
       setRelatedProds([]);
@@ -500,6 +502,29 @@ export function ProductFormClient({
                     onAddRelated={addRelated}
                     onRemoveRelated={removeRelated}
                   />
+
+                  <div className="p-3 rounded-xl border border-border bg-glass/60 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <label htmlFor="popup-priority" className="text-xs font-bold text-text">
+                        Sales Popup Priority (0–10)
+                      </label>
+                      <span className="text-xs font-bold text-accent px-2 py-0.5 rounded-full bg-accent/10">
+                        {watch("popupPriority") ?? 5} / 10
+                      </span>
+                    </div>
+                    <input
+                      id="popup-priority"
+                      type="range"
+                      min={0}
+                      max={10}
+                      step={1}
+                      {...register("popupPriority", { valueAsNumber: true })}
+                      className="w-full accent-[var(--accent)] cursor-pointer"
+                    />
+                    <p className="text-[11px] text-muted">
+                      Higher priority shows more often in the live buy popup (0 = never, 5 = normal, 10 = highest).
+                    </p>
+                  </div>
 
                   <div className="flex items-center gap-2.5 pt-1">
                     <input type="checkbox" id="featured" {...register("isFeatured")} className="rounded" />

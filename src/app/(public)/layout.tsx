@@ -4,6 +4,7 @@ import { Header } from "@/components/public/Header";
 import { Footer } from "@/components/public/Footer";
 import { CartDrawer } from "@/components/public/CartDrawer";
 import { PWAInstallPopup } from "@/components/public/PWAInstallPopup";
+import { LiveSalesPopup } from "@/components/public/LiveSalesPopup";
 import { WhatsAppButton } from "@/components/public/WhatsAppButton";
 import { RouteTransitionBar, UbuntuPageFrame } from "@/components/ui/RouteTransitionBar";
 
@@ -26,15 +27,8 @@ export default async function PublicLayout({
         accentColor={settings.accentColor}
       />
 
-      {/*
-        paddingTop: var(--header-h) — pushes content below the 68px fixed header.
-        Using inline style because Tailwind v4 arbitrary values (pt-[68px]) are not
-        being generated in this build. CSS variable is always reliable.
-      */}
-      <main
-        className="flex-1"
-        style={{ paddingTop: "var(--header-h)" }}
-      >
+      {/* Header already renders a --header-h spacer div below the fixed bar */}
+      <main className="flex-1">
         <UbuntuPageFrame>{children}</UbuntuPageFrame>
         <Footer settings={settings} />
       </main>
@@ -45,7 +39,13 @@ export default async function PublicLayout({
       )}
 
       {/* Client-side cart drawer — reads Zustand */}
-      <CartDrawer freeShippingThreshold={settings.freeShippingThreshold * 100} />
+      <CartDrawer
+        freeShippingThreshold={settings.freeShippingThreshold * 100}
+        deliveryFeePaisa={settings.deliveryFee * 100}
+      />
+
+      {/* Live sales social-proof popup */}
+      <LiveSalesPopup />
 
       {/* PWA install popup — shows after delay */}
       {settings.pwaEnabled && (

@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import { formatPrice } from "@/lib/utils";
+import { pickWeightedProduct } from "@/lib/popup-priority";
 
 const NAMES = [
   "Ahmed", "Fatima", "Ali", "Ayesha", "Usman", "Zainab", "Bilal", "Sara", "Hamza", "Hira", 
@@ -26,6 +27,7 @@ type Product = {
   name: string;
   slug: string;
   priceInPaisa: number;
+  popupPriority?: number | null;
   images: Array<{ url: string; isCover: boolean }>;
 };
 
@@ -38,7 +40,7 @@ export function LiveSalesPopup() {
   });
 
   useEffect(() => {
-    fetch("/api/products?limit=10&sortBy=sales")
+    fetch("/api/products?limit=25&sortBy=sales")
       .then(r => r.json())
       .then(data => {
         if (data.products) setProducts(data.products);
@@ -50,13 +52,15 @@ export function LiveSalesPopup() {
     if (products.length === 0) return;
 
     let timeoutId: NodeJS.Timeout;
+    let hideTimeoutId: NodeJS.Timeout;
 
     const showNextSale = () => {
-      // Pick random data
+      const randomProduct = pickWeightedProduct(products);
+      if (!randomProduct) return;
+
       const randomName = NAMES[Math.floor(Math.random() * NAMES.length)];
       const randomCity = CITIES[Math.floor(Math.random() * CITIES.length)];
       const randomTime = TIMES[Math.floor(Math.random() * TIMES.length)];
-      const randomProduct = products[Math.floor(Math.random() * products.length)];
 
       setCurrentSale({
         name: randomName,
@@ -68,7 +72,7 @@ export function LiveSalesPopup() {
       setVisible(true);
 
       // Hide after 12 seconds
-      setTimeout(() => {
+      hideTimeoutId = setTimeout(() => {
         setVisible(false);
         // Schedule next popup after 10-25 seconds (since the popup stays longer now)
         const isMobile = window.innerWidth < 640;
@@ -84,7 +88,10 @@ export function LiveSalesPopup() {
     const initialDelay = Math.floor(Math.random() * 8000) + 5000;
     timeoutId = setTimeout(showNextSale, initialDelay);
 
-    return () => clearTimeout(timeoutId);
+    return () => {
+      clearTimeout(timeoutId);
+      clearTimeout(hideTimeoutId);
+    };
   }, [products]);
 
   // Exclude certain paths from showing the popup

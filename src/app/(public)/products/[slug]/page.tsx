@@ -24,6 +24,8 @@ import { ProductPurchaseSection } from "@/components/public/ProductPurchaseSecti
 import type { ProductImageItem } from "@/components/public/ProductImages";
 import { ReviewSection } from "@/components/public/ReviewSection";
 import { ViewTracker } from "@/components/public/ViewTracker";
+import { LiveBuyerCounter } from "@/components/public/LiveBuyerCounter";
+import { BundleAddToCartButton } from "@/components/public/BundleAddToCartButton";
 import { Suspense } from "react";
 import { SameCategoryProducts, OtherCategoryProducts } from "@/components/public/CategoryProducts";
 
@@ -74,7 +76,13 @@ export default async function ProductPage({ params }: Props) {
       ? applyDeal(product.priceInPaisa, proDeal)
       : null;
 
-  const dealPrice = deal ? applyDeal(product.priceInPaisa, deal) : null;
+  const dealPrice =
+    deal &&
+    deal.type !== "bundle" &&
+    deal.type !== "buy_x_get_y" &&
+    deal.type !== "free_shipping"
+      ? applyDeal(product.priceInPaisa, deal)
+      : null;
   const displayPrice = dealPrice ?? product.priceInPaisa;
   const comparePrice = dealPrice
     ? product.priceInPaisa
@@ -87,15 +95,45 @@ export default async function ProductPage({ params }: Props) {
   const images = (product.images ?? []) as Array<{ url: string; publicId: string; alt: string; isCover: boolean; color?: string }>;
   const variants = (product.variants ?? []) as Array<{ type: string; options: Array<{ label: string; priceModifier: number; stock: number }> }>;
 
-  // Find combo products (type=combo related products)
-  const comboRelated = related.filter((_, i) => i < 3);
+  // Find combo products (prefer explicit combo relationship, fallback to top 3 related)
+  const explicitCombos = related.filter(
+    (r) => (r as { relationshipType?: string }).relationshipType === "combo"
+  );
+  const comboRelated = (explicitCombos.length > 0 ? explicitCombos : related).slice(0, 3);
+  const comboDiscountPct =
+    deal?.type === "bundle" ? Math.min(100, Math.max(0, deal.value || 15)) : 15;
   const comboTotal =
     displayPrice +
     comboRelated.reduce(
       (s: number, r) => s + ((r as { priceInPaisa?: number }).priceInPaisa ?? 0),
       0
     );
-  const comboDiscounted = Math.round(comboTotal * 0.85); // 15% bundle discount
+  const comboDiscounted = Math.round(comboTotal * (1 - comboDiscountPct / 100));
+  const bundleCartItems = [
+    {
+      productId: product.id,
+      name: product.name,
+      slug: product.slug,
+      priceInPaisa: displayPrice,
+      imageUrl: getCoverImage(images),
+    },
+    ...comboRelated.map((r) => {
+      const rp = r as {
+        id: string;
+        name: string;
+        slug: string;
+        priceInPaisa?: number;
+        images?: Array<{ url: string; isCover: boolean }>;
+      };
+      return {
+        productId: rp.id,
+        name: rp.name,
+        slug: rp.slug,
+        priceInPaisa: rp.priceInPaisa ?? 0,
+        imageUrl: getCoverImage(rp.images ?? []),
+      };
+    }),
+  ];
   const validUntilDate = proDeal?.endsAt
     ? new Date(proDeal.endsAt).toISOString().split("T")[0]
     : deal?.endsAt
@@ -165,6 +203,8 @@ export default async function ProductPage({ params }: Props) {
           variants={variants}
           savingsPct={savingsPct}
           freeShippingThresholdRs={settings.freeShippingThreshold}
+          deliveryFeeRs={settings.deliveryFee}
+          hasFreeShippingDeal={deal?.type === "free_shipping"}
           headerMeta={
             <div className="space-y-3 mb-4 pb-4 border-b border-border/50">
               <div className="flex flex-wrap items-center gap-y-2 gap-x-4">
@@ -182,6 +222,7 @@ export default async function ProductPage({ params }: Props) {
                     </span>
                   </div>
                 )}
+                <LiveBuyerCounter productId={product.id} />
               </div>
               {proExclusiveOffer !== null && proExclusiveOffer < displayPrice && (
                 <Link
@@ -238,11 +279,9 @@ export default async function ProductPage({ params }: Props) {
                       {formatPrice(comboDiscounted)}
                     </span>
                     <span className="text-sm text-muted line-through">{formatPrice(comboTotal)}</span>
-                    <span className="badge-sale">Save 15%</span>
+                    <span className="badge-sale">Save {comboDiscountPct}%</span>
                   </div>
-                  <button className="mt-3 w-full py-2.5 bg-brand text-white font-bold text-sm rounded-xl hover:bg-accent transition-colors">
-                    Add Bundle to Cart
-                  </button>
+                  <BundleAddToCartButton items={bundleCartItems} />
                 </div>
               )}
 

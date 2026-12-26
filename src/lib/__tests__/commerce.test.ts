@@ -93,6 +93,7 @@ function makeProduct(overrides: Partial<PricingProduct> = {}): PricingProduct {
     stock: 10,
     trackStock: true,
     lowStockThreshold: 2,
+    popupPriority: 5,
     weightGrams: 500,
     images: [{ url: "https://res.cloudinary.com/demo/hoodie.webp", publicId: "p1", alt: "Hoodie", isCover: true }],
     variants: [
@@ -314,6 +315,38 @@ describe("calculateOrderPricing", () => {
     expect(proRes.subtotalInPaisa).toBe(100000);
     expect(proRes.coinsUsed).toBe(400);
     expect(proRes.coinDiscountInPaisa).toBe(20000);
+  });
+
+  it("grants free shipping for item-level free_shipping deals and when deliveryFeeRs is 0", () => {
+    const product = makeProduct();
+    const freeShipDeal = makeDeal({
+      type: "free_shipping",
+      scope: "products",
+      productIds: ["prod-1"],
+      value: 0,
+    });
+
+    const dealShipRes = calculateOrderPricing({
+      items: [{ productId: "prod-1", quantity: 1, selectedVariants: {} }],
+      productsById: new Map([[product.id, product]]),
+      activeDeals: [freeShipDeal],
+      deliveryFeeRs: 250,
+      freeShippingThresholdRs: 5000,
+    });
+    expect(dealShipRes.ok).toBe(true);
+    if (!dealShipRes.ok) return;
+    expect(dealShipRes.shippingFeeInPaisa).toBe(0);
+
+    const zeroDeliveryRes = calculateOrderPricing({
+      items: [{ productId: "prod-1", quantity: 1, selectedVariants: {} }],
+      productsById: new Map([[product.id, product]]),
+      activeDeals: [],
+      deliveryFeeRs: 0,
+      freeShippingThresholdRs: 5000,
+    });
+    expect(zeroDeliveryRes.ok).toBe(true);
+    if (!zeroDeliveryRes.ok) return;
+    expect(zeroDeliveryRes.shippingFeeInPaisa).toBe(0);
   });
 });
 

@@ -149,6 +149,7 @@ const publicProductColumns = {
   stock: products.stock,
   trackStock: products.trackStock,
   lowStockThreshold: products.lowStockThreshold,
+  popupPriority: products.popupPriority,
   weightGrams: products.weightGrams,
   images: products.images,
   variants: products.variants,
@@ -365,9 +366,11 @@ export async function getDealForProduct(
 
   const allDeals = includeProOnly ? rows : rows.filter((d) => !d.proOnly);
 
-  // Check product-specific
+  // Check product-specific or combo-targeted deal
   const productDeal = allDeals.find(
-    (d) => d.scope === "products" && (d.productIds as string[]).includes(productId)
+    (d) =>
+      (d.scope === "products" || d.scope === "combo") &&
+      (d.productIds as string[] | null)?.includes(productId)
   );
   if (productDeal) return productDeal;
 
@@ -383,16 +386,17 @@ export async function getDealForProduct(
   return allDeals.find((d) => d.scope === "all") ?? null;
 }
 
-/** Apply a deal to a price. Returns discounted price in paisa. */
+/** Apply a deal to a unit price. Returns discounted price in paisa. */
 export function applyDeal(
   priceInPaisa: number,
   deal: typeof deals.$inferSelect
 ): number {
-  if (deal.type === "percentage") {
-    return Math.round(priceInPaisa * (1 - deal.value / 100));
+  if (deal.type === "percentage" || deal.type === "bundle") {
+    const pct = Math.min(100, Math.max(0, deal.value));
+    return Math.round(priceInPaisa * (1 - pct / 100));
   }
   if (deal.type === "fixed") {
-    return Math.max(0, priceInPaisa - deal.value);
+    return Math.max(0, priceInPaisa - Math.max(0, deal.value));
   }
   return priceInPaisa;
 }

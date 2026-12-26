@@ -28,6 +28,8 @@ interface ProductPurchaseSectionProps {
   variants: VariantGroup[];
   savingsPct: number;
   freeShippingThresholdRs: number;
+  deliveryFeeRs?: number;
+  hasFreeShippingDeal?: boolean;
   headerMeta?: React.ReactNode;
   afterActions?: React.ReactNode;
 }
@@ -38,6 +40,8 @@ export function ProductPurchaseSection({
   variants,
   savingsPct,
   freeShippingThresholdRs,
+  deliveryFeeRs = 0,
+  hasFreeShippingDeal = false,
   headerMeta,
   afterActions,
 }: ProductPurchaseSectionProps) {
@@ -212,9 +216,13 @@ export function ProductPurchaseSection({
             <div className="flex items-center gap-2 bg-success/8 border border-success/20 rounded-xl px-4 py-2.5">
               <Truck className="w-4 h-4 text-success shrink-0" />
               <span className="text-xs font-bold text-success">
-                {effectivePrice >= freeShippingThresholdRs * 100
-                  ? "FREE delivery on this order"
-                  : `Add ${formatPrice(freeShippingThresholdRs * 100 - effectivePrice)} more for FREE delivery`}
+                {deliveryFeeRs === 0 || freeShippingThresholdRs === 0
+                  ? "FREE Delivery Storewide — Zero shipping charges today!"
+                  : hasFreeShippingDeal
+                  ? `FREE Delivery unlocked on this deal (Save Rs. ${deliveryFeeRs})!`
+                  : effectivePrice >= freeShippingThresholdRs * 100
+                  ? `FREE delivery unlocked (Save Rs. ${deliveryFeeRs})!`
+                  : `Add ${formatPrice(freeShippingThresholdRs * 100 - effectivePrice)} more to unlock FREE delivery (Save Rs. ${deliveryFeeRs})`}
               </span>
             </div>
           </div>

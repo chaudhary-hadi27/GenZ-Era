@@ -1,16 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
-
-interface BlogTeaser {
-  id: string;
-  slug: string;
-  title: string;
-  coverImageUrl?: string | null;
-  excerpt?: string | null;
-  authorName?: string | null;
-}
 
 interface CartTrustBoxesProps {
   productIds?: string[];
@@ -18,7 +8,6 @@ interface CartTrustBoxesProps {
 
 export function CartTrustBoxes(_props: CartTrustBoxesProps) {
   const [whatsappLink, setWhatsappLink] = useState<string | null>(null);
-  const [blogs, setBlogs] = useState<BlogTeaser[]>([]);
 
   useEffect(() => {
     // Fetch settings for WhatsApp link
@@ -27,16 +16,6 @@ export function CartTrustBoxes(_props: CartTrustBoxesProps) {
       .then((data) => {
         if (data.settings?.whatsappGroupLink) {
           setWhatsappLink(data.settings.whatsappGroupLink);
-        }
-      })
-      .catch(() => {});
-
-    // Fetch latest 2 blogs
-    fetch("/api/blog?limit=2")
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.posts) {
-          setBlogs(data.posts);
         }
       })
       .catch(() => {});
@@ -68,45 +47,6 @@ export function CartTrustBoxes(_props: CartTrustBoxesProps) {
           </div>
         </a>
       ) : null}
-
-      {/* Box 2: Blog Teasers (SEO & Engagement) */}
-      {blogs.length > 0 && (
-        <div className="bg-blue-50/50 border border-blue-100 rounded-2xl p-3 shadow-sm mt-1">
-          <div className="flex items-center justify-between mb-2.5">
-            <h4 className="text-[12px] font-bold text-brand uppercase tracking-wider flex items-center gap-1.5">
-              <span className="text-base">📝</span> Latest reads
-            </h4>
-          </div>
-          <div className="space-y-2">
-            {blogs.map((b) => (
-              <Link 
-                key={b.id} 
-                href={`/blog/${b.slug}`}
-                className="group flex gap-2.5 items-center p-2 rounded-xl hover:bg-surface transition-all border border-transparent hover:border-accent/20 hover:shadow-sm"
-              >
-                {b.coverImageUrl ? (
-                  <div className="w-10 h-10 rounded overflow-hidden shrink-0 bg-blue-100 relative">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={b.coverImageUrl} alt={b.title} className="w-full h-full object-cover group-hover:scale-110 transition-transform" />
-                  </div>
-                ) : (
-                  <div className="w-10 h-10 rounded bg-blue-100 text-blue-500 flex items-center justify-center shrink-0">
-                    <span className="text-xs font-bold leading-none">{b.title.charAt(0)}</span>
-                  </div>
-                )}
-                <div className="flex-1 min-w-0">
-                  <div className="font-bold text-[11px] text-brand truncate group-hover:text-blue-600 transition-colors">
-                    {b.title}
-                  </div>
-                  <div className="text-[10px] text-muted truncate mt-0.5">
-                    {b.excerpt || `Read by ${b.authorName}`}
-                  </div>
-                </div>
-              </Link>
-            ))}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

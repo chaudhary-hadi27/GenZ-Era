@@ -1,0 +1,1 @@
+ALTER TABLE "products" ADD COLUMN "popup_priority" smallint DEFAULT 5 NOT NULL;

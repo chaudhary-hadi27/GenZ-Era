@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Bot, Crown, Gift, Package, Pencil, Percent, Rocket, Tag, Truck, Zap, type LucideIcon } from "lucide-react";
+import { Bot, Clock, Crown, Gift, Globe, Package, Pencil, Percent, Rocket, Search, Tag, Truck, Zap, type LucideIcon } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { Input, Select } from "@/components/ui/Input";
@@ -21,6 +21,8 @@ interface Deal {
   type: string;
   scope: string;
   value: number;
+  buyQuantity?: number | null;
+  getQuantity?: number | null;
   minOrderInPaisa: number;
   startsAt: string | Date;
   endsAt: string | Date | null;
@@ -54,6 +56,7 @@ export function DealFormClient({
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [productSearch, setProductSearch] = useState("");
 
   const formatDatetimeLocal = (d?: string | Date | null) => {
     if (!d) return "";
@@ -66,6 +69,8 @@ export function DealFormClient({
   const [form, setForm] = useState({
     name: deal?.name || "",
     value: deal ? String(deal.type === "fixed" ? deal.value / 100 : deal.value) : "",
+    buyQuantity: deal?.buyQuantity ? String(deal.buyQuantity) : "2",
+    getQuantity: deal?.getQuantity ? String(deal.getQuantity) : "1",
     scope: deal?.scope || "all",
     minOrderRs: deal ? String(deal.minOrderInPaisa / 100) : "",
     startsAt: deal ? formatDatetimeLocal(deal.startsAt) : "",
@@ -87,12 +92,14 @@ export function DealFormClient({
         name: form.name,
         type: dealType,
         value: Number(form.value) * (dealType === "fixed" ? 100 : 1), // fixed → paisa
+        buyQuantity: dealType === "buy_x_get_y" ? Math.max(1, Number(form.buyQuantity || 2)) : null,
+        getQuantity: dealType === "buy_x_get_y" ? Math.max(1, Number(form.getQuantity || 1)) : null,
         scope: form.scope,
         minOrderInPaisa: Number(form.minOrderRs || 0) * 100,
         startsAt: new Date(form.startsAt).toISOString(),
         endsAt: form.endsAt ? new Date(form.endsAt).toISOString() : null,
         categoryId: form.scope === "category" ? form.categoryId || null : null,
-        productIds: form.scope === "products" ? form.productIds : [],
+        productIds: form.scope === "products" || form.scope === "combo" ? form.productIds : [],
         isActive: deal ? deal.isActive : true,
         proOnly: form.proOnly,
       };
@@ -199,12 +206,39 @@ export function DealFormClient({
 
               {dealType !== "free_shipping" && (
                 <Input
-                  label={dealType === "percentage" || dealType === "buy_x_get_y" ? "Discount %" : "Amount (Rs.)"}
+                  label={
+                    dealType === "bundle"
+                      ? "Bundle Discount %"
+                      : dealType === "percentage" || dealType === "buy_x_get_y"
+                      ? "Discount %"
+                      : "Amount (Rs.)"
+                  }
                   type="number"
                   value={form.value}
                   onChange={(e) => set("value", e.target.value)}
-                  placeholder={dealType === "percentage" ? "35" : "500"}
+                  placeholder={dealType === "buy_x_get_y" ? "100" : dealType === "bundle" ? "15" : dealType === "percentage" ? "35" : "500"}
                 />
+              )}
+
+              {dealType === "buy_x_get_y" && (
+                <>
+                  <Input
+                    label="Buy Quantity (X)"
+                    type="number"
+                    min={1}
+                    value={form.buyQuantity}
+                    onChange={(e) => set("buyQuantity", e.target.value)}
+                    placeholder="2"
+                  />
+                  <Input
+                    label="Get Quantity (Y)"
+                    type="number"
+                    min={1}
+                    value={form.getQuantity}
+                    onChange={(e) => set("getQuantity", e.target.value)}
+                    placeholder="1"
+                  />
+                </>
               )}
 
               <Select
@@ -245,38 +279,107 @@ export function DealFormClient({
                 </div>
               )}
 
-              {form.scope === "products" && (
+              {(form.scope === "products" || form.scope === "combo") && (
                 <div className="col-span-2 space-y-2">
-                  <label className="label text-xs font-bold text-muted-fg">Select Products *</label>
-                  <div className="max-h-40 overflow-y-auto border border-border rounded-xl p-3 bg-surface space-y-2">
-                    {products.map((p) => {
-                      const checked = form.productIds.includes(p.id);
-                      return (
-                        <label
-                          key={p.id}
-                          className="flex items-center gap-2 text-xs font-semibold text-text cursor-pointer hover:bg-muted/30 p-1 rounded"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={(e) => {
-                              if (e.target.checked) {
-                                setForm((prev) => ({ ...prev, productIds: [...prev.productIds, p.id] }));
-                              } else {
-                                setForm((prev) => ({
-                                  ...prev,
-                                  productIds: prev.productIds.filter((id) => id !== p.id),
-                                }));
-                              }
-                            }}
-                          />
-                          {p.name}
-                        </label>
-                      );
-                    })}
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="label text-xs font-bold text-muted-fg">
+                      {form.scope === "combo" ? "Select Bundle / Combo Products *" : "Select Specific Products *"} ({form.productIds.length} selected)
+                    </label>
+                    {form.productIds.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setForm((prev) => ({ ...prev, productIds: [] }))}
+                        className="text-[11px] font-bold text-danger hover:underline"
+                      >
+                        Clear all
+                      </button>
+                    )}
+                  </div>
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={productSearch}
+                      onChange={(e) => setProductSearch(e.target.value)}
+                      placeholder="Search products to include in this deal…"
+                      className="input w-full pl-8 py-1.5 text-xs"
+                    />
+                  </div>
+                  <div className="max-h-44 overflow-y-auto border border-border rounded-xl p-2.5 bg-surface space-y-1">
+                    {products
+                      .filter((p) =>
+                        p.name.toLowerCase().includes(productSearch.trim().toLowerCase())
+                      )
+                      .map((p) => {
+                        const checked = form.productIds.includes(p.id);
+                        return (
+                          <label
+                            key={p.id}
+                            className={`flex items-center justify-between gap-2 text-xs font-semibold cursor-pointer p-1.5 rounded-lg transition-colors ${
+                              checked ? "bg-accent/10 text-brand" : "text-text hover:bg-glass"
+                            }`}
+                          >
+                            <span className="flex items-center gap-2 min-w-0">
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={(e) => {
+                                  if (e.target.checked) {
+                                    setForm((prev) => ({ ...prev, productIds: [...prev.productIds, p.id] }));
+                                  } else {
+                                    setForm((prev) => ({
+                                      ...prev,
+                                      productIds: prev.productIds.filter((id) => id !== p.id),
+                                    }));
+                                  }
+                                }}
+                              />
+                              <span className="truncate">{p.name}</span>
+                            </span>
+                            {checked && (
+                              <span className="text-[10px] font-bold text-accent shrink-0">Included</span>
+                            )}
+                          </label>
+                        );
+                      })}
                   </div>
                 </div>
               )}
+
+              {/* Quick Schedule Presets */}
+              <div className="col-span-2 space-y-2 pt-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="label text-xs font-bold text-muted-fg inline-flex items-center gap-1">
+                    <Clock className="w-3.5 h-3.5 text-accent" />
+                    Quick Schedule
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      { label: "24 Hours", hours: 24 },
+                      { label: "3 Days", hours: 72 },
+                      { label: "7 Days", hours: 168 },
+                      { label: "No End Date", hours: 0 },
+                    ].map((preset) => (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        onClick={() => {
+                          const start = new Date();
+                          const end = preset.hours > 0 ? new Date(start.getTime() + preset.hours * 3600000) : null;
+                          setForm((prev) => ({
+                            ...prev,
+                            startsAt: formatDatetimeLocal(start),
+                            endsAt: end ? formatDatetimeLocal(end) : "",
+                          }));
+                        }}
+                        className="px-2.5 py-1 rounded-lg border border-border bg-surface hover:border-accent text-[11px] font-semibold text-text transition-colors"
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
 
               <Input
                 label="Start Date & Time *"
@@ -292,25 +395,39 @@ export function DealFormClient({
                 onChange={(e) => set("endsAt", e.target.value)}
               />
 
-              <label className="col-span-2 flex items-center justify-between gap-3 p-3 rounded-xl border border-amber-300/60 bg-amber-50/60 cursor-pointer">
-                <div className="flex items-center gap-2.5">
-                  <Crown className="w-4 h-4 text-amber-600 shrink-0" />
+              {/* Audience Selector */}
+              <div className="col-span-2 grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => set("proOnly", false)}
+                  className={`p-3 rounded-xl border text-left transition-all flex items-start gap-2.5 ${
+                    !form.proOnly
+                      ? "border-accent bg-accent/5"
+                      : "border-border bg-surface opacity-75 hover:opacity-100"
+                  }`}
+                >
+                  <Globe className="w-4 h-4 text-accent shrink-0 mt-0.5" />
                   <div>
-                    <span className="text-xs font-bold text-brand block">
-                      Pro Members Only (Inner Circle Deal)
-                    </span>
-                    <span className="text-[11px] text-muted">
-                      Only active Pro members receive this discount (e.g. 50% OFF VIP drop).
-                    </span>
+                    <div className="text-xs font-bold text-brand">Everyone (Deals Page)</div>
+                    <div className="text-[10px] text-muted">Shown publicly on the Deals page</div>
                   </div>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={form.proOnly}
-                  onChange={(e) => set("proOnly", e.target.checked)}
-                  className="w-4 h-4 accent-amber-600 rounded"
-                />
-              </label>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => set("proOnly", true)}
+                  className={`p-3 rounded-xl border text-left transition-all flex items-start gap-2.5 ${
+                    form.proOnly
+                      ? "border-amber-500 bg-amber-50/70"
+                      : "border-border bg-surface opacity-75 hover:opacity-100"
+                  }`}
+                >
+                  <Crown className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                  <div>
+                    <div className="text-xs font-bold text-brand">Inner Circle Pro Only</div>
+                    <div className="text-[10px] text-muted">Hidden from non-Pro users</div>
+                  </div>
+                </button>
+              </div>
             </div>
 
             {/* Auto-schedule notice */}

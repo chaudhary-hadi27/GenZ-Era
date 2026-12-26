@@ -11,6 +11,7 @@ export const ProductSchema = z.object({
   costPriceRs: z.number().positive().optional(),
   stock: z.number().int().min(0).default(0),
   trackStock: z.boolean().default(false),
+  popupPriority: z.number().int().min(0).max(10).default(5),
   sku: z.string().max(100).optional(),
   images: z
     .array(

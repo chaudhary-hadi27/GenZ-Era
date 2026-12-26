@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { useCartStore } from "@/store/cartStore";
 import { ProductCarousel } from "@/components/public/ProductCarousel";
+import { LiveBuyerCounter } from "@/components/public/LiveBuyerCounter";
 import { CartItemsSection } from "@/components/public/cart/CartItemsSection";
 import {
   CartCheckoutSection,
@@ -255,9 +256,14 @@ export default function CartPage() {
         </Link>
       </div>
 
-      <h1 className="font-display font-bold text-3xl text-brand mb-6 sm:mb-8">
-        {step === "cart" ? "Your Cart" : "Checkout"}
-      </h1>
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6 sm:mb-8">
+        <h1 className="font-display font-bold text-3xl text-brand">
+          {step === "cart" ? "Your Cart" : "Checkout"}
+        </h1>
+        {step === "cart" && items.length > 0 && (
+          <LiveBuyerCounter productIds={items.map((i) => i.productId)} />
+        )}
+      </div>
 
       <div className="flex flex-col lg:flex-row gap-8 items-start">
         <div className="w-full lg:flex-[2]">
@@ -267,6 +273,7 @@ export default function CartPage() {
               subtotal={subtotal}
               total={total}
               freeShippingThresholdPaisa={freeShippingThresholdPaisa}
+              deliveryFeePaisa={deliveryFeePaisa}
               recommendations={recommendations}
               onUpdateQuantity={updateQuantity}
               onRemoveItem={removeItem}

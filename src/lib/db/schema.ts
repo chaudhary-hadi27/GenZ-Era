@@ -390,8 +390,9 @@ export const products = pgTable(
     costPriceInPaisa: integer("cost_price_in_paisa"), // private, for margin
 
     stock: integer("stock").notNull().default(0),
-    trackStock: boolean("track_stock").notNull().default(true),
+    trackStock: boolean("track_stock").notNull().default(false),
     lowStockThreshold: smallint("low_stock_threshold").notNull().default(10),
+    popupPriority: smallint("popup_priority").notNull().default(5),
     sku: varchar("sku", { length: 100 }),
     weightGrams: smallint("weight_grams"), // for shipping calc
 

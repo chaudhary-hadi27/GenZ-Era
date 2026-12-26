@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { Button } from "@/components/ui/Button";
 import { ProductCarousel } from "@/components/public/ProductCarousel";
+import { LiveBuyerCounter } from "@/components/public/LiveBuyerCounter";
 import { formatPrice } from "@/lib/utils";
 import type { CartItem } from "@/store/cartStore";
 import type { PricingProduct } from "@/lib/pricing";
@@ -13,6 +14,7 @@ interface CartItemsSectionProps {
   subtotal: number;
   total: number;
   freeShippingThresholdPaisa: number;
+  deliveryFeePaisa?: number;
   recommendations: PricingProduct[];
   onUpdateQuantity: (
     productId: string,
@@ -28,6 +30,7 @@ export function CartItemsSection({
   subtotal,
   total,
   freeShippingThresholdPaisa,
+  deliveryFeePaisa = 0,
   recommendations,
   onUpdateQuantity,
   onRemoveItem,
@@ -73,9 +76,7 @@ export function CartItemsSection({
                     </div>
                   )}
                   <div className="mt-1.5">
-                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-orange-100 text-orange-700 border border-orange-200">
-                      🔥 Selling Fast
-                    </span>
+                    <LiveBuyerCounter productId={item.productId} compact />
                   </div>
                 </div>
                 <div className="font-display font-bold text-brand mt-2 sm:hidden">
@@ -122,15 +123,20 @@ export function CartItemsSection({
         ))}
       </div>
 
-      {freeShippingThresholdPaisa > 0 &&
-        (subtotal < freeShippingThresholdPaisa ? (
+      {deliveryFeePaisa === 0 || freeShippingThresholdPaisa === 0 ? (
+        <div className="bg-green-50 border border-green-200 rounded-2xl p-4 flex items-center justify-center gap-2">
+          <span className="text-sm font-bold text-green-700">
+            FREE Delivery Storewide — Zero shipping charges on your order today!
+          </span>
+        </div>
+      ) : (
+        subtotal < freeShippingThresholdPaisa ? (
           <div className="bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 rounded-2xl p-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
               <div className="flex items-center gap-2">
-                <span className="text-xl">🚚</span>
                 <span className="text-sm font-bold text-amber-900">
-                  Add {formatPrice(freeShippingThresholdPaisa - subtotal)} more for{" "}
-                  <span className="text-amber-600">FREE Shipping</span>
+                  Add {formatPrice(freeShippingThresholdPaisa - subtotal)} more to unlock{" "}
+                  <span className="text-amber-600">FREE Shipping</span> (Save {formatPrice(deliveryFeePaisa)})
                 </span>
               </div>
             </div>
@@ -143,10 +149,12 @@ export function CartItemsSection({
           </div>
         ) : (
           <div className="bg-green-50 border border-green-200 rounded-2xl p-4 flex items-center justify-center gap-2">
-            <span className="text-xl">🎉</span>
-            <span className="text-sm font-bold text-green-700">You unlocked FREE delivery!</span>
+            <span className="text-sm font-bold text-green-700">
+              You unlocked FREE delivery (Saved {formatPrice(deliveryFeePaisa)})!
+            </span>
           </div>
-        ))}
+        )
+      )}
 
       <div className="lg:hidden mt-6">
         <Button

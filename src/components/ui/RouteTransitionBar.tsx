@@ -60,6 +60,13 @@ export function RouteTransitionBar() {
  */
 export function UbuntuPageFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && !window.location.hash) {
+      window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    }
+  }, [pathname]);
+
   return (
     <div key={pathname} className="ubuntu-page-in">
       {children}

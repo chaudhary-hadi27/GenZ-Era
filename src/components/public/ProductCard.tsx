@@ -9,10 +9,11 @@ import type { Product } from "@/lib/db/schema";
 interface ProductCardProps {
   product: Omit<Product, "costPriceInPaisa">;
   dealPrice?: number; // paisa — if a deal applies
+  dealBadge?: string; // e.g. "FREE DELIVERY", "PRO VIP"
   priority?: boolean; // for LCP images
 }
 
-export function ProductCard({ product, dealPrice, priority = false }: ProductCardProps) {
+export function ProductCard({ product, dealPrice, dealBadge, priority = false }: ProductCardProps) {
   const imgs = (product.images ?? []) as Array<{
     url: string;
     isCover: boolean;
@@ -38,8 +39,9 @@ export function ProductCard({ product, dealPrice, priority = false }: ProductCar
     ? discountPercent(comparePrice, displayPrice)
     : 0;
 
-  const isLowStock = product.stock > 0 && product.stock <= product.lowStockThreshold;
-  const isOutOfStock = product.stock <= 0;
+  const trackStock = product.trackStock !== false;
+  const isLowStock = trackStock && product.stock > 0 && product.stock <= product.lowStockThreshold;
+  const isOutOfStock = trackStock && product.stock <= 0;
 
   return (
     <article className="product-card bg-surface rounded-2xl border border-border overflow-hidden group">
@@ -66,7 +68,10 @@ export function ProductCard({ product, dealPrice, priority = false }: ProductCar
             {isLowStock && !isOutOfStock && (
               <span className="badge-low text-[10px] animate-pulse2">Only {product.stock} left</span>
             )}
-            {dealPrice && !savings && (
+            {dealBadge && (
+              <span className="badge-hot">{dealBadge}</span>
+            )}
+            {dealPrice && !savings && !dealBadge && (
               <span className="badge-hot">DEAL</span>
             )}
           </div>

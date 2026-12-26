@@ -1,0 +1,1 @@
+ALTER TABLE "products" ALTER COLUMN "track_stock" SET DEFAULT false;

@@ -59,12 +59,24 @@ function findBestDealForProduct(
   productId: string,
   categoryId: string | null,
   activeDeals: PricingDeal[],
-  userIsPro = false
+  userIsPro = false,
+  cartProductIds: Set<string> = new Set(),
+  cartBaseSubtotalPaisa = 0
 ): PricingDeal | null {
-  const eligible = activeDeals.filter((d) => !d.proOnly || userIsPro);
+  const eligible = activeDeals.filter((d) => {
+    if (d.proOnly && !userIsPro) return false;
+    if (d.minOrderInPaisa > 0 && cartBaseSubtotalPaisa < d.minOrderInPaisa) return false;
+    const targetIds = (d.productIds as string[] | null) ?? [];
+    if ((d.scope === "combo" || d.type === "bundle") && targetIds.length >= 2) {
+      if (!targetIds.every((id) => cartProductIds.has(id))) return false;
+    }
+    return true;
+  });
 
   const productDeal = eligible.find(
-    (d) => d.scope === "products" && (d.productIds as string[] | null)?.includes(productId)
+    (d) =>
+      (d.scope === "products" || d.scope === "combo") &&
+      (d.productIds as string[] | null)?.includes(productId)
   );
   if (productDeal) return productDeal;
 
@@ -115,7 +127,14 @@ export function calculateOrderPricing({
     );
   }
 
+  const cartProductIds = new Set(items.map((i) => i.productId));
+  const cartBaseSubtotalPaisa = items.reduce((sum, item) => {
+    const p = productsById.get(item.productId);
+    return sum + (p ? p.priceInPaisa * item.quantity : 0);
+  }, 0);
+
   const lineItems: PricedLineItem[] = [];
+  let hasFreeShippingDeal = false;
 
   for (const item of items) {
     const product = productsById.get(item.productId);
@@ -160,10 +179,36 @@ export function calculateOrderPricing({
     }
 
     const basePlusVariantPaisa = Math.max(0, product.priceInPaisa + variantModifierPaisa);
-    const deal = findBestDealForProduct(product.id, product.categoryId, activeDeals, userIsPro);
-    const unitPriceInPaisa = deal
-      ? Math.max(0, applyDeal(basePlusVariantPaisa, deal))
-      : basePlusVariantPaisa;
+    const deal = findBestDealForProduct(
+      product.id,
+      product.categoryId,
+      activeDeals,
+      userIsPro,
+      cartProductIds,
+      cartBaseSubtotalPaisa
+    );
+    if (deal?.type === "free_shipping" && basePlusVariantPaisa * item.quantity >= deal.minOrderInPaisa) {
+      hasFreeShippingDeal = true;
+    }
+
+    let unitPriceInPaisa = basePlusVariantPaisa;
+    if (deal) {
+      if (deal.type === "buy_x_get_y") {
+        const buyQty = Math.max(1, deal.buyQuantity ?? 2);
+        const getQty = Math.max(1, deal.getQuantity ?? 1);
+        const groupSize = buyQty + getQty;
+        const freeUnits = Math.floor(item.quantity / groupSize) * getQty;
+        if (freeUnits > 0) {
+          const discountPct = Math.min(100, Math.max(0, deal.value || 100));
+          const discountedLineTotal = Math.round(
+            (item.quantity - freeUnits * (discountPct / 100)) * basePlusVariantPaisa
+          );
+          unitPriceInPaisa = Math.max(0, Math.round(discountedLineTotal / item.quantity));
+        }
+      } else {
+        unitPriceInPaisa = Math.max(0, applyDeal(basePlusVariantPaisa, deal));
+      }
+    }
 
     const images = (product.images ?? []) as Array<{ url: string; isCover: boolean }>;
     const coverImage = images.find((img) => img.isCover)?.url ?? images[0]?.url ?? "";
@@ -234,10 +279,11 @@ export function calculateOrderPricing({
     coinDiscountInPaisa = coinsUsed * COIN_VALUE_PAISA;
   }
 
-  // Delivery fee (0 for Pro members, free_shipping coupon, or when threshold is met)
+  // Delivery fee (0 for Pro members, free_shipping deal/coupon, or when threshold is met)
   const thresholdPaisa = freeShippingThresholdRs > 0 ? freeShippingThresholdRs * 100 : 0;
   const qualifiesFreeShipping =
     userIsPro ||
+    hasFreeShippingDeal ||
     coupon?.type === "free_shipping" ||
     (thresholdPaisa > 0 && subtotalInPaisa >= thresholdPaisa);
   const shippingFeeInPaisa = qualifiesFreeShipping

@@ -8,12 +8,14 @@ import { useUIStore } from "@/store/uiStore";
 import { formatPrice } from "@/lib/utils";
 import { Button } from "@/components/ui/Button";
 import { CartTrustBoxes } from "@/components/public/CartTrustBoxes";
+import { LiveBuyerCounter } from "@/components/public/LiveBuyerCounter";
 
 interface CartDrawerProps {
   freeShippingThreshold: number; // paisa
+  deliveryFeePaisa?: number; // paisa
 }
 
-export function CartDrawer({ freeShippingThreshold }: CartDrawerProps) {
+export function CartDrawer({ freeShippingThreshold, deliveryFeePaisa = 0 }: CartDrawerProps) {
   const { isCartOpen, closeCart } = useUIStore();
   const {
     items,
@@ -34,9 +36,11 @@ export function CartDrawer({ freeShippingThreshold }: CartDrawerProps) {
 
   const subtotal = getSubtotalPaisa();
   const total = getTotalPaisa();
-  const remaining = freeShippingThreshold - subtotal;
-  const freeShipProgress = Math.min(100, (subtotal / freeShippingThreshold) * 100);
-  const hasFreeShipping = subtotal >= freeShippingThreshold;
+  const isStorewideFree = deliveryFeePaisa === 0 || freeShippingThreshold <= 0;
+  const remaining = Math.max(0, freeShippingThreshold - subtotal);
+  const freeShipProgress =
+    isStorewideFree ? 100 : Math.min(100, (subtotal / freeShippingThreshold) * 100);
+  const hasFreeShipping = isStorewideFree || subtotal >= freeShippingThreshold;
 
   async function applyCoupon() {
     if (!couponInput.trim()) return;
@@ -77,19 +81,24 @@ export function CartDrawer({ freeShippingThreshold }: CartDrawerProps) {
       {/* Drawer */}
       <aside className="fixed top-0 right-0 bottom-0 z-50 w-full max-w-md bg-surface shadow-2xl flex flex-col animate-slide-in-r">
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-border shrink-0">
+        <div className="flex items-center justify-between gap-2 px-5 py-4 border-b border-border shrink-0">
           <div>
             <h2 className="font-display font-bold text-lg text-brand">Your Cart</h2>
             <p className="text-xs text-muted mt-0.5">
               {items.length === 0 ? "Empty" : `${items.length} item${items.length > 1 ? "s" : ""}`}
             </p>
           </div>
-          <button
-            onClick={closeCart}
-            className="w-9 h-9 rounded-xl border border-border flex items-center justify-center text-muted hover:text-text transition-colors"
-          >
-            ✕
-          </button>
+          <div className="flex items-center gap-2">
+            {items.length > 0 && (
+              <LiveBuyerCounter productIds={items.map((i) => i.productId)} />
+            )}
+            <button
+              onClick={closeCart}
+              className="w-9 h-9 rounded-xl border border-border flex items-center justify-center text-muted hover:text-text transition-colors"
+            >
+              ✕
+            </button>
+          </div>
         </div>
 
         {/* Free Shipping Progress — psychological: loss aversion */}
@@ -99,7 +108,9 @@ export function CartDrawer({ freeShippingThreshold }: CartDrawerProps) {
           </div>
           {hasFreeShipping ? (
             <p className="text-xs font-bold text-success flex items-center gap-1.5">
-              🎉 You&apos;ve unlocked <strong>FREE DELIVERY</strong>!
+              {isStorewideFree
+                ? "FREE Delivery Storewide — Zero shipping fee on your order!"
+                : "You've unlocked FREE DELIVERY on this order!"}
             </p>
           ) : (
             <>
@@ -108,7 +119,8 @@ export function CartDrawer({ freeShippingThreshold }: CartDrawerProps) {
                 <span className="font-bold text-accent">
                   {formatPrice(remaining)}
                 </span>{" "}
-                more for <span className="font-semibold text-text">FREE Delivery</span>
+                more to unlock <span className="font-semibold text-text">FREE Delivery</span>{" "}
+                (Save {formatPrice(deliveryFeePaisa)})
               </p>
               <div className="progress-bar">
                 <div
@@ -174,9 +186,7 @@ export function CartDrawer({ freeShippingThreshold }: CartDrawerProps) {
                     )}
                     
                     <div className="mt-1">
-                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-orange-100 text-orange-700 border border-orange-200">
-                        🔥 Selling Fast
-                      </span>
+                      <LiveBuyerCounter productId={item.productId} compact />
                     </div>
 
                     <div className="flex items-center justify-between mt-2">
