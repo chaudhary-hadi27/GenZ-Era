@@ -109,7 +109,7 @@ export function LiveSalesPopup() {
     <div 
       className={`fixed bottom-24 sm:bottom-6 sm:left-6 left-4 z-40 bg-surface border border-border shadow-2xl rounded-2xl p-2 sm:p-3 pr-6 sm:pr-8 flex items-center gap-2 sm:gap-3 transition-all duration-500 transform ${
         visible ? "translate-y-0 opacity-100" : "translate-y-10 opacity-0 pointer-events-none"
-      } w-[280px] sm:w-auto sm:max-w-sm`}
+      } w-[calc(100vw-2rem)] max-w-[320px] sm:w-auto sm:max-w-sm`}
     >
       {/* Product Image */}
       <Link href={`/products/${currentSale.product.slug}`} className="relative w-10 h-10 sm:w-14 sm:h-14 rounded-lg overflow-hidden border border-border shrink-0 bg-surface">

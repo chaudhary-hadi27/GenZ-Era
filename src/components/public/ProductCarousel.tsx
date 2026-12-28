@@ -2,9 +2,10 @@
 
 import { useRef } from "react";
 import { ProductCard } from "./ProductCard";
+import type { PricingProduct } from "@/lib/pricing";
 
 interface ProductCarouselProps {
-  products: any[];
+  products: PricingProduct[];
   title?: string;
 }
 
@@ -51,7 +52,7 @@ export function ProductCarousel({ products, title }: ProductCarouselProps) {
         style={{ scrollbarWidth: "none", msOverflowStyle: "none" }}
       >
         {products.map((p) => (
-          <div key={p.id} className="min-w-[160px] sm:min-w-[240px] snap-start">
+          <div key={p.id} className="min-w-[152px] sm:min-w-[210px] md:min-w-[240px] snap-start">
             <ProductCard product={p} />
           </div>
         ))}

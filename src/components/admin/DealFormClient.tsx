@@ -171,7 +171,7 @@ export function DealFormClient({
             {/* Deal type cards */}
             <div>
               <p className="label mb-2">Deal Type</p>
-              <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
                 {DEAL_TYPES.map((t) => {
                   const Icon = t.icon;
                   return (
@@ -194,8 +194,8 @@ export function DealFormClient({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              <div className="col-span-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="sm:col-span-2">
                 <Input
                   label="Deal Name *"
                   value={form.name}

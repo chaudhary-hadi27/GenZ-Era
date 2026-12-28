@@ -45,14 +45,14 @@ export default async function AdminRecordsPage({
   ]);
 
   return (
-    <div className="p-4 md:p-8 space-y-6 md:space-y-8">
+    <div className="p-3 sm:p-4 md:p-8 space-y-6 md:space-y-8">
       {/* Header */}
-      <div className="flex items-start justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="font-display font-bold text-2xl text-brand">Sales Records & Revenue</h1>
-          <p className="text-muted text-sm mt-1">Every order, customer, and sale tracked here</p>
+          <h1 className="font-display font-bold text-xl sm:text-2xl text-brand">Sales Records & Revenue</h1>
+          <p className="text-muted text-xs sm:text-sm mt-1">Every order, customer, and sale tracked here</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2 w-full sm:w-auto">
           <ExportPDFButton />
           <ManualOrderClient />
         </div>
@@ -92,7 +92,7 @@ export default async function AdminRecordsPage({
         <h2 className="font-bold text-base text-brand mb-4 flex items-center gap-2">
           <Trophy className="w-4 h-4 text-accent" /> Top Selling Products
         </h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
           {topProducts.length === 0 ? (
             <p className="text-sm text-muted col-span-full">No sales data yet.</p>
           ) : (

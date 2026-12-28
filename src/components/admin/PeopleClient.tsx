@@ -445,7 +445,7 @@ export function PeopleClient({
               : "Choose how long this user should have Pro access. Start & End dates will be saved automatically."}
           </p>
 
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             {[
               { days: 7, label: "+7 Days" },
               { days: 15, label: "+15 Days" },

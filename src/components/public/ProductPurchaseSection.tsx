@@ -62,6 +62,7 @@ export function ProductPurchaseSection({
 
   const [multiColorMode, setMultiColorMode] = useState(false);
   const [multiColorQty, setMultiColorQty] = useState<Record<string, number>>({});
+  const [quantity, setQuantity] = useState(1);
 
   const colorGroup = variants.find((v) =>
     ["color", "colour"].includes(v.type.toLowerCase())
@@ -264,9 +265,9 @@ export function ProductPurchaseSection({
                     return (
                       <div
                         key={opt.label}
-                        className="flex items-center justify-between gap-2 p-2 rounded-lg bg-card-bg border border-border"
+                        className="flex flex-wrap items-center justify-between gap-2 p-2 rounded-lg bg-card-bg border border-border"
                       >
-                        <div className="flex items-center gap-2 min-w-0">
+                        <div className="flex items-center gap-2 min-w-0 flex-1">
                           <span
                             className="w-4 h-4 rounded-full border border-black/20 shrink-0"
                             style={{ backgroundColor: opt.label.toLowerCase() }}
@@ -325,16 +326,44 @@ export function ProductPurchaseSection({
         )}
 
         {/* Add to Cart */}
-        <div className="flex gap-3 mb-5">
+        <div className="flex flex-wrap sm:flex-nowrap items-stretch gap-2.5 sm:gap-3 mb-5">
+          {!multiColorMode && !isOutOfStock && (
+            <div className="flex items-center border border-border rounded-xl bg-surface shrink-0 h-11 sm:h-auto">
+              <button
+                type="button"
+                aria-label="Decrease quantity"
+                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                className="w-10 h-full flex items-center justify-center text-muted hover:text-text font-bold text-base transition-colors"
+              >
+                −
+              </button>
+              <span className="w-8 text-center text-sm font-bold">{quantity}</span>
+              <button
+                type="button"
+                aria-label="Increase quantity"
+                onClick={() =>
+                  setQuantity((q) =>
+                    product.trackStock ? Math.min(Math.max(1, product.stock), q + 1) : q + 1
+                  )
+                }
+                className="w-10 h-full flex items-center justify-center text-muted hover:text-text font-bold text-base transition-colors"
+              >
+                +
+              </button>
+            </div>
+          )}
+
           {multiColorMode && colorGroup ? (
             <button
               type="button"
               disabled={isOutOfStock || totalMultiSelected === 0}
               onClick={handleAddMultiColors}
-              className="flex-1 btn-primary py-3.5 text-base rounded-xl inline-flex items-center justify-center gap-2 disabled:opacity-40"
+              className="flex-1 btn-primary py-3 sm:py-3.5 text-sm sm:text-base rounded-xl inline-flex items-center justify-center gap-2 disabled:opacity-40 min-w-0"
             >
-              <Check className="w-4 h-4" />
-              Add {totalMultiSelected > 0 ? `${totalMultiSelected} Selected` : "Colors"} to Cart
+              <Check className="w-4 h-4 shrink-0" />
+              <span className="truncate">
+                Add {totalMultiSelected > 0 ? `${totalMultiSelected} Selected` : "Colors"} to Cart
+              </span>
             </button>
           ) : (
             <AddToCartButton
@@ -345,15 +374,53 @@ export function ProductPurchaseSection({
                 priceInPaisa: effectivePrice,
                 imageUrl: activeImageUrl,
               }}
+              quantity={quantity}
               selectedVariants={selectedVariants}
               disabled={isOutOfStock}
               size="lg"
-              className="flex-1"
+              className="flex-1 min-w-[160px]"
             />
           )}
         </div>
 
         {afterActions}
+
+        {/* Sticky mobile Add-to-Cart bar */}
+        <div className="sm:hidden fixed bottom-0 inset-x-0 z-30 bg-surface/95 backdrop-blur-md border-t border-border px-3.5 py-2.5 flex items-center justify-between gap-3 shadow-[0_-4px_20px_rgba(0,0,0,0.08)]">
+          <div className="min-w-0">
+            <div className="text-[11px] text-muted truncate">{product.name}</div>
+            <div className="font-display font-extrabold text-base text-brand leading-tight">
+              {formatPrice(effectivePrice)}
+            </div>
+          </div>
+          {multiColorMode && colorGroup ? (
+            <button
+              type="button"
+              disabled={isOutOfStock || totalMultiSelected === 0}
+              onClick={handleAddMultiColors}
+              className="btn-primary px-4 py-2.5 text-xs rounded-xl inline-flex items-center justify-center gap-1.5 disabled:opacity-40 shrink-0"
+            >
+              <Check className="w-3.5 h-3.5 shrink-0" />
+              Add {totalMultiSelected > 0 ? totalMultiSelected : "Colors"}
+            </button>
+          ) : (
+            <AddToCartButton
+              product={{
+                id: product.id,
+                name: product.name,
+                slug: product.slug,
+                priceInPaisa: effectivePrice,
+                imageUrl: activeImageUrl,
+              }}
+              quantity={quantity}
+              selectedVariants={selectedVariants}
+              disabled={isOutOfStock}
+              size="md"
+              fullWidth={false}
+              className="shrink-0"
+            />
+          )}
+        </div>
       </div>
     </div>
   );

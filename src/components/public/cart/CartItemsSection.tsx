@@ -42,10 +42,10 @@ export function CartItemsSection({
         {items.map((item) => (
           <div
             key={`${item.productId}-${JSON.stringify(item.selectedVariants)}`}
-            className="flex flex-col sm:flex-row gap-4 sm:gap-6 p-4 sm:p-5 hover:bg-surface/50 transition-colors"
+            className="flex flex-col sm:flex-row gap-3 sm:gap-6 p-3.5 sm:p-5 hover:bg-surface/50 transition-colors"
           >
-            <div className="flex items-start gap-4 flex-1">
-              <div className="relative w-24 h-24 sm:w-28 sm:h-28 shrink-0 rounded-xl overflow-hidden bg-surface border border-border">
+            <div className="flex items-start gap-3 sm:gap-4 flex-1 min-w-0">
+              <div className="relative w-20 h-20 sm:w-28 sm:h-28 shrink-0 rounded-xl overflow-hidden bg-surface border border-border">
                 <Image
                   src={item.imageUrl}
                   alt={item.name}

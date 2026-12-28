@@ -81,19 +81,20 @@ export function CartDrawer({ freeShippingThreshold, deliveryFeePaisa = 0 }: Cart
       {/* Drawer */}
       <aside className="fixed top-0 right-0 bottom-0 z-50 w-full max-w-md bg-surface shadow-2xl flex flex-col animate-slide-in-r">
         {/* Header */}
-        <div className="flex items-center justify-between gap-2 px-5 py-4 border-b border-border shrink-0">
-          <div>
-            <h2 className="font-display font-bold text-lg text-brand">Your Cart</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-3.5 sm:py-4 border-b border-border shrink-0">
+          <div className="min-w-0">
+            <h2 className="font-display font-bold text-base sm:text-lg text-brand">Your Cart</h2>
             <p className="text-xs text-muted mt-0.5">
               {items.length === 0 ? "Empty" : `${items.length} item${items.length > 1 ? "s" : ""}`}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             {items.length > 0 && (
-              <LiveBuyerCounter productIds={items.map((i) => i.productId)} />
+              <LiveBuyerCounter productIds={items.map((i) => i.productId)} compact />
             )}
             <button
               onClick={closeCart}
+              aria-label="Close cart"
               className="w-9 h-9 rounded-xl border border-border flex items-center justify-center text-muted hover:text-text transition-colors"
             >
               ✕
@@ -154,15 +155,14 @@ export function CartDrawer({ freeShippingThreshold, deliveryFeePaisa = 0 }: Cart
                   <Link
                     href={`/products/${item.slug}`}
                     onClick={closeCart}
-                    className="relative w-18 h-18 shrink-0 rounded-xl overflow-hidden bg-surface border border-border"
-                    style={{ width: 72, height: 72 }}
+                    className="relative w-16 h-16 sm:w-[72px] sm:h-[72px] shrink-0 rounded-xl overflow-hidden bg-surface border border-border"
                   >
                     <Image
                       src={item.imageUrl}
                       alt={item.name}
                       fill
                       className="object-cover"
-                      sizes="72px"
+                      sizes="(max-width: 640px) 64px, 72px"
                     />
                   </Link>
 

@@ -38,14 +38,14 @@ export default async function AdminDealsPage({
   });
 
   return (
-    <div className="p-4 md:p-8 space-y-6 md:space-y-8">
+    <div className="p-3 sm:p-4 md:p-8 space-y-6 md:space-y-8">
       <CatalogSectionTabs />
-      <div className="flex items-start justify-between gap-4 flex-wrap">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="font-display font-bold text-2xl text-brand">Deals &amp; Coupon Engine</h1>
-          <p className="text-muted text-sm mt-1">Create automated sales, bundles, and promo codes</p>
+          <h1 className="font-display font-bold text-xl sm:text-2xl text-brand">Deals &amp; Coupon Engine</h1>
+          <p className="text-muted text-xs sm:text-sm mt-1">Create automated sales, bundles, and promo codes</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2 w-full sm:w-auto">
           <DealFormClient categories={allCategories} products={allProducts} />
           <CouponFormClient />
         </div>
@@ -76,9 +76,9 @@ export default async function AdminDealsPage({
 
       {/* Deals table */}
       <div className="card p-0 overflow-hidden">
-        <div className="px-5 py-4 border-b border-border flex flex-wrap items-center justify-between gap-3">
+        <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-border flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-bold text-base text-brand">All Deals ({filteredDeals.length})</h2>
-          <div className="inline-flex rounded-xl bg-glass border border-border p-0.5 text-xs font-semibold">
+          <div className="inline-flex flex-wrap rounded-xl bg-glass border border-border p-0.5 text-xs font-semibold">
             {(["all", "active", "inactive"] as const).map((st) => (
               <Link
                 key={st}
